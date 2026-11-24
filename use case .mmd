@@ -1,0 +1,114 @@
+%% PayLink - Use-Case Diagram (Phase 1)
+%% Mermaid has no dedicated use-case diagram type, so this is a flowchart:
+%%   rectangles   = actors (outside the system boundary)
+%%   ovals        = use cases (inside the "PayLink System" box)
+%%   solid lines  = actor takes part in the use case
+%%   dashed lines = include (always part of another use case) or extend (optional / conditional addition)
+%%{init: {"flowchart": {"defaultRenderer": "elk"}}}%%
+flowchart LR
+
+    %% ---------- Actors ----------
+    Customer["Customer"]
+    Agent["Agent"]
+    Admin["Admin"]
+    Support["Support Employee<br/>(incl. reconciliation officer)"]
+    Billers["Billers<br/>ElectroCo (REST) - AquaCo (SOAP-style)<br/>TopUpNet (async callback) - NetCo (optional)"]
+    Notif["Notification Providers<br/>SMS - Email - Push"]
+    Gateway["Card Gateway<br/>(simulated)"]
+
+    %% ---------- System boundary ----------
+    subgraph System["PayLink System"]
+        UC1([Register Account])
+        UC2([Verify Account / Upgrade Level])
+        UC3([Top Up Wallet])
+        UC4([View Balance and History])
+        UC5([Browse Billers and Services])
+        UC6([Manage Billers and Services])
+        UC7([Inquire Bill])
+        UC8([Pay Bill])
+        UC9([Pay Bill on Behalf of Customer])
+        UC10([Check Limits and Fraud Rules])
+        UC11([Calculate Fee])
+        UC12([Hold and Release Funds])
+        UC13([Handle Biller Callback])
+        UC14([Send Notification])
+        UC15([Earn Commission])
+        UC16([Search Payment by Reference])
+        UC17([Block / Unblock Account])
+        UC18([Request Refund])
+        UC19([Approve / Reject Refund])
+        UC20([Review Reconciliation Report])
+        UC21([Edit Fees and Limits])
+        UC22([View Daily Totals])
+        UC23([View Audit Log])
+        UC24([Retry Unknown Payment<br/>re-query biller 1, 5, 15 min])
+        UC25([Ignore Duplicate Callback])
+        UC26([Auto-Block Account<br/>velocity rule])
+        UC27([Generate Daily Reconciliation Report])
+        UC28([Retry Failed Notification])
+    end
+
+    %% ---------- Customer ----------
+    Customer --- UC1
+    Customer --- UC3
+    Customer --- UC4
+    Customer --- UC5
+    Customer --- UC7
+    Customer --- UC8
+    Customer --- UC18
+
+    %% ---------- Agent ----------
+    Agent --- UC9
+    Agent --- UC15
+    Agent --- UC3
+    Agent --- UC5
+    Agent --- UC7
+
+    %% ---------- Admin ----------
+    Admin --- UC2
+    Admin --- UC6
+    Admin --- UC21
+    Admin --- UC22
+    Admin --- UC23
+
+    %% ---------- Support ----------
+    Support --- UC16
+    Support --- UC17
+    Support --- UC19
+    Support --- UC20
+    Support --- UC23
+
+    %% ---------- External systems ----------
+    UC3 --- Gateway
+    UC8 --- Billers
+    UC9 --- Billers
+    UC13 --- Billers
+    UC20 --- Billers
+    UC24 --- Billers
+    UC27 --- Billers
+    UC14 --- Notif
+
+    %% ---------- Include relationships ----------
+    UC8 -. include .-> UC7
+    UC8 -. include .-> UC10
+    UC8 -. include .-> UC11
+    UC8 -. include .-> UC12
+    UC8 -. include .-> UC14
+    UC9 -. include .-> UC8
+    UC9 -. include .-> UC15
+    UC24 -. extend .-> UC8
+    UC25 -. extend .-> UC13
+    UC26 -. extend .-> UC10
+    UC28 -. extend .-> UC14
+    UC20 -. include .-> UC27
+    UC13 -. include .-> UC14
+    UC19 -. include .-> UC12
+
+    %% ---------- Styling ----------
+    classDef actor fill:#E3F2FD,stroke:#1565C0,stroke-width:2px,color:#0D47A1;
+    classDef external fill:#FFF3E0,stroke:#EF6C00,stroke-width:2px,color:#E65100;
+    class Customer,Agent,Admin,Support actor;
+    class Billers,Notif,Gateway external;
+
+    style System fill:#FAFAFA,stroke:#455A64,stroke-width:2px
+    

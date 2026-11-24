@@ -1,0 +1,25 @@
+sequenceDiagram
+    autonumber
+    actor Customer
+    participant Biller
+    participant PayLink as PayLink System
+    participant Wallet as Wallet Service
+    participant DB as Payment Database
+    participant Notifications as Notification Service
+
+    Biller->>PayLink: Send final payment failure result with payment reference
+    PayLink->>DB: Retrieve payment details using payment reference
+    DB-->>PayLink: Payment status, held bill amount, service fee, fund release status
+    PayLink->>PayLink: Verify status is Failed and funds have not been released
+
+    alt Status is Failed and funds have not been released
+        PayLink->>Wallet: Release held bill amount and service fee
+        Wallet->>Wallet: Return released funds to customer's available balance
+        Wallet-->>PayLink: Funds released successfully
+        PayLink->>DB: Update payment status from Failed to Refunded
+        DB-->>PayLink: Status update confirmed
+        PayLink->>Notifications: Send refund confirmation
+        Notifications-->>Customer: Bill amount and service fee returned to your wallet
+    else Status is not Failed or funds already released
+        Note over PayLink,Wallet: Do not release funds or process another refund
+    end

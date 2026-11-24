@@ -1,0 +1,73 @@
+sequenceDiagram
+    autonumber
+    actor customer
+    participant paylinkSystem
+    participant FraudCheckService
+    participant FreeCalculator
+    participant WalletService
+    participant billerIntegration
+    participant biller
+    participant NotificationService
+
+    customer->>paylinkSystem: Submit payment request with bill details
+    paylinkSystem->>paylinkSystem: Validate payment request
+    alt Request invalid
+        paylinkSystem->>paylinkSystem: Mark payment Rejected
+        paylinkSystem->>NotificationService: Notify rejection
+        NotificationService-->>customer: Payment rejected
+    else Request valid
+        paylinkSystem->>FraudCheckService: Check fraud and customer payment limits
+        FraudCheckService-->>paylinkSystem: Check result
+        alt Fraud or limit check fails
+            paylinkSystem->>paylinkSystem: Mark payment Rejected
+            paylinkSystem->>NotificationService: Notify rejection
+            NotificationService-->>customer: Payment rejected
+        else Checks pass
+            paylinkSystem->>FreeCalculator: Calculate service fee
+            FreeCalculator-->>paylinkSystem: Service fee
+            paylinkSystem->>WalletService: Check balance for bill amount plus fee
+            WalletService-->>paylinkSystem: Balance result
+            alt Insufficient balance
+                paylinkSystem->>paylinkSystem: Mark payment Rejected
+                paylinkSystem->>NotificationService: Notify insufficient balance
+                NotificationService-->>customer: Payment rejected, insufficient balance
+            else Sufficient balance
+                paylinkSystem->>WalletService: Hold bill amount and service fee
+                WalletService-->>paylinkSystem: Funds held
+                paylinkSystem->>paylinkSystem: Mark payment FundsHeld
+                paylinkSystem->>billerIntegration: Send payment request
+                billerIntegration->>biller: Submit bill payment
+                paylinkSystem->>paylinkSystem: Mark payment SentToBiller
+                biller->>biller: Process payment
+                Note over paylinkSystem,biller: PayLink waits up to 10 seconds for the biller's response
+
+                alt Biller responds within 10 seconds
+                    biller-->>billerIntegration: Final payment result
+                    billerIntegration-->>paylinkSystem: Final payment result
+                else No response within 10 seconds
+                    paylinkSystem->>paylinkSystem: Change SentToBiller to Unknown
+                    paylinkSystem->>WalletService: Keep bill amount and service fee reserved
+                    WalletService-->>paylinkSystem: Held funds remain reserved
+                    Note over paylinkSystem,WalletService: While Unknown, do not capture or release held funds.<br/>A timeout alone must not mark the payment Failed.
+                    Note over paylinkSystem,biller: Payment remains Unknown until a final biller result arrives
+                    biller-->>billerIntegration: Later final payment result
+                    billerIntegration-->>paylinkSystem: Forward final payment result
+                end
+
+                alt Biller confirms success
+                    paylinkSystem->>paylinkSystem: Change payment status to Completed
+                    paylinkSystem->>WalletService: Capture held bill amount and service fee
+                    WalletService-->>paylinkSystem: Funds captured
+                    paylinkSystem->>NotificationService: Notify payment completed
+                    NotificationService-->>customer: Payment completed
+                else Biller confirms failure
+                    paylinkSystem->>paylinkSystem: Change payment status to Failed
+                    paylinkSystem->>WalletService: Release held bill amount and service fee
+                    WalletService-->>paylinkSystem: Funds released
+                    paylinkSystem->>paylinkSystem: Change payment status to Refunded
+                    paylinkSystem->>NotificationService: Notify payment failed and funds returned
+                    NotificationService-->>customer: Payment failed, funds returned, status Refunded
+                end
+            end
+        end
+    end

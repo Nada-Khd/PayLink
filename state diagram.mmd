@@ -1,0 +1,39 @@
+stateDiagram-v2
+    [*] --> Initiated
+    
+    Initiated --> FundsHeld: validation succeeds
+    Initiated --> Rejected: validation fails
+    
+    FundsHeld --> SentToBiller: funds held
+    
+    SentToBiller --> Completed: biller confirms success
+    SentToBiller --> Failed: biller refuses
+    SentToBiller --> Unknown: timeout (10s)
+    
+    Unknown --> Failed: biller refuses
+    Unknown --> Completed: biller later confirms success
+    
+    note right of Unknown
+        Keep funds held until the final
+        result is confirmed by the biller.
+    end note
+    
+    Failed --> Refunded: process refund
+    
+    Completed --> [*]
+    Rejected --> [*]
+    Refunded --> [*]
+    
+    classDef initiatedState stroke:#818cf8,fill:#eef2ff
+    classDef processState stroke:#38bdf8,fill:#f0f9ff
+    classDef successState stroke:#4ade80,fill:#f0fdf4
+    classDef errorState stroke:#f87171,fill:#fef2f2
+    classDef refundState stroke:#facc15,fill:#fefce8
+    classDef unknownState stroke:#fb923c,fill:#fff7ed
+    
+    class Initiated initiatedState
+    class FundsHeld,SentToBiller processState
+    class Completed successState
+    class Failed,Rejected errorState
+    class Refunded refundState
+    class Unknown unknownState

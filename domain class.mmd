@@ -1,0 +1,268 @@
+
+%% PayLink - Domain Class Diagram (Phase 1)
+%% Business concepts only (no controllers/repositories).
+%% Key ideas:
+%%   - Money is always Decimal, never float.
+%%   - A Wallet has NO stored balance. Balances are calculated from LedgerEntry rows.
+%%   - Every LedgerEntry has an availableDelta and a heldDelta:
+%%       availableBalance = SUM(availableDelta)    heldBalance = SUM(heldDelta)
+%%{init: {"layout": "elk"}}%%
+classDiagram
+    direction TB
+
+    %% ===================== Users =====================
+    class User {
+        <<abstract>>
+        +Long id
+        +String phone
+        +String email
+        +String passwordHash
+        +String fullName
+        +Language language
+        +AccountStatus status
+        +DateTime blockedUntil
+        +String blockReason  VELOCITY|SUPPORT
+        +isBlocked() Boolean
+        +block(minutes) void
+        +unblock() void
+    }
+    class Customer {
+        +VerificationLevel verificationLevel
+        +dailyLimit() Decimal
+    }
+    class Agent {
+        +String shopName
+        +Decimal commissionRate
+    }
+    class Admin
+    class SupportEmployee
+
+    User <|-- Customer
+    User <|-- Agent
+    User <|-- Admin
+    User <|-- SupportEmployee
+
+    %% ===================== Wallet and Ledger =====================
+    class Wallet {
+        +Long id
+        +String currency
+        +availableBalance() Decimal
+        +heldBalance() Decimal
+        +hasEnough(total Decimal) Boolean
+    }
+    class LedgerEntry {
+        <<immutable>>
+        +Long id
+        +LedgerEntryType entryType
+        +Decimal availableDelta
+        +Decimal heldDelta
+        +String description
+        +DateTime createdAt
+    }
+    class LedgerEntryType {
+        <<enumeration>>
+        TOPUP
+        HOLD
+        RELEASE
+        CHARGE
+        FEE_INCOME
+        COMMISSION
+        REFUND
+    }
+    class PaymentHold {
+        +Long id
+        +Decimal amount
+        +String status  ACTIVE|RELEASED|CAPTURED
+        +DateTime createdAt
+        +DateTime releasedAt
+    }
+
+    Customer "1" --> "1" Wallet : owns
+    Agent "1" --> "1" Wallet : owns
+    Wallet "1" *-- "0..*" LedgerEntry : records
+    Wallet "1" --> "0..*" PaymentHold : holds funds in
+
+    note for Wallet "No balance column. availableBalance = sum of availableDelta. heldBalance = sum of heldDelta. A HOLD entry moves money from available to held. RELEASE moves it back. CHARGE and FEE_INCOME take it out of held."
+
+    %% ===================== Billers =====================
+    class Biller {
+        +Long id
+        +String code
+        +String name
+        +String protocol  REST_JSON|SOAP_XML|ASYNC_JSON|BATCH_FILE
+        +Integer timeoutSeconds
+        +Boolean isActive
+    }
+    class BillerService {
+        +Long id
+        +String name
+        +Decimal minAmount
+        +Decimal maxAmount
+        +Boolean isActive
+    }
+    class ServiceInputField {
+        +String fieldName
+        +String label
+        +String dataType
+        +Boolean isRequired
+    }
+
+    Biller "1" *-- "1..*" BillerService : offers
+    BillerService "1" *-- "0..*" ServiceInputField : requires
+
+    %% ===================== Fees and Promotions =====================
+    class FeeRule {
+        +Long id
+        +String feeType  FIXED|PERCENT|TIERED
+        +Decimal fixedAmount
+        +Decimal percentRate
+        +Decimal minFee
+        +Decimal tierLimit
+        +Decimal tierLowFee
+        +Decimal tierHighFee
+        +calculate(amount Decimal) Decimal
+    }
+    class Promotion {
+        +Long id
+        +Decimal feeOverride
+        +DateTime startsAt
+        +DateTime endsAt
+        +isActiveAt(time DateTime) Boolean
+    }
+
+    BillerService "0..*" --> "1" FeeRule : uses
+    Promotion "0..*" --> "1" Biller : discounts
+
+    %% ===================== Inquiry and Payment =====================
+    class BillInquiry {
+        +Long id
+        +Map inputValues
+        +Decimal amountDue
+        +Decimal fee
+        +Decimal total
+        +InquiryStatus status
+        +DateTime createdAt
+        +DateTime expiresAt
+    }
+    class Payment {
+        +Long id
+        +String reference
+        +String idempotencyKey
+        +DateTime idempotencyExpiresAt
+        +Decimal amount
+        +Decimal fee
+        +Decimal total
+        +Decimal commission
+        +PaymentState state
+        +String failureReason
+        +Integer queryAttempts
+        +DateTime nextQueryAt
+        +DateTime createdAt
+        +transitionTo(newState PaymentState) void
+        +isFinal() Boolean
+    }
+    class PaymentState {
+        <<enumeration>>
+        INITIATED
+        FUNDS_HELD
+        SENT_TO_BILLER
+        COMPLETED
+        FAILED
+        UNKNOWN
+        REJECTED
+        REFUNDED
+    }
+    class PaymentEvent {
+        +PaymentState fromState
+        +PaymentState toState
+        +String reason
+        +DateTime createdAt
+    }
+
+    class BillerCallback {
+        +Long id
+        +String externalRef
+        +String result
+        +Boolean isDuplicate
+        +DateTime receivedAt
+    }
+
+    Customer "1" --> "0..*" BillInquiry : requests
+    BillerService "1" --> "0..*" BillInquiry : for
+    Customer "1" --> "0..*" Payment : pays
+    Agent "0..1" --> "0..*" Payment : pays on behalf
+    BillerService "1" --> "0..*" Payment : pays for
+    BillInquiry "0..1" --> "0..1" Payment : leads to
+    Payment "1" *-- "1..*" PaymentEvent : history
+    Payment "1" --> "0..*" BillerCallback : receives
+    Payment "1" --> "0..1" PaymentHold : reserves funds with
+    Payment "1" --> "0..*" LedgerEntry : creates
+
+    note for RefundRequest "Only one approved refund per payment. Total approved refunds cannot exceed the payment amount, so the same money is never returned twice."
+
+    note for Payment "Allowed transitions only:
+    INITIATED to FUNDS_HELD or REJECTED
+    FUNDS_HELD to SENT_TO_BILLER
+    SENT_TO_BILLER to COMPLETED, FAILED or UNKNOWN
+    UNKNOWN to COMPLETED or FAILED
+    FAILED to REFUNDED
+    Final: COMPLETED, REJECTED, REFUNDED"
+
+    %% ===================== Support, Notifications, Audit =====================
+    class Notification {
+        +Long id
+        +Channel channel
+        +String message
+        +NotificationStatus status
+        +Integer retryCount
+        +DateTime createdAt
+    }
+    class RefundRequest {
+        +Long id
+        +Decimal amount
+        +String reason
+        +String status  PENDING_REVIEW|APPROVED|REJECTED
+        +String reviewNote
+        +DateTime createdAt
+        +DateTime reviewedAt
+        +canBeApproved() Boolean
+    }
+    class ReconciliationItem {
+        +Long id
+        +Date settlementDate
+        +String billerReference
+        +Decimal billerAmount
+        +String billerStatus
+        +Decimal paylinkAmount
+        +PaymentState paylinkState
+        +String result  MATCHED|STATE_MISMATCH|MISSING_IN_PAYLINK|MISSING_IN_BILLER
+    }
+    class ReconciliationReport {
+        +Long id
+        +Date reportDate
+        +Integer matchedCount
+        +Integer discrepancyCount
+        +DateTime generatedAt
+    }
+    class AuditLog {
+        <<append only>>
+        +Long id
+        +String action
+        +String entityType
+        +Long entityId
+        +Decimal amount
+        +String reason
+        +DateTime createdAt
+    }
+
+    Payment "1" --> "0..*" Notification : triggers
+    User "1" --> "0..*" Notification : receives
+    Payment "1" --> "0..*" RefundRequest : may have
+    Customer "1" --> "0..*" RefundRequest : requests
+    SupportEmployee "0..1" --> "0..*" RefundRequest : reviews
+    RefundRequest "0..*" --> "0..*" LedgerEntry : REFUND entry once
+    Biller "1" --> "0..*" ReconciliationReport : settled in
+    ReconciliationReport "1" *-- "0..*" ReconciliationItem : contains
+    ReconciliationItem "0..*" --> "0..1" Payment : compared with
+    User "1" --> "0..*" AuditLog : performs
+    AuditLog "0..*" --> "0..1" Payment : refers to

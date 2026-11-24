@@ -1,0 +1,262 @@
+%% PayLink - Database ER Diagram (Phase 1)
+%% 20 tables. All money columns are DECIMAL(12,2) - never FLOAT.
+%% There is NO balance column on wallets: balances = SUM of ledger_entries.
+%% (Mermaid cannot show precision inside the type, so it is written in the comment.)
+erDiagram
+
+    users ||--o| agents : "agent profile"
+    users ||--o| wallets : "owns"
+    users ||--o{ payments : "pays"
+    users ||--o{ bill_inquiries : "requests"
+    users ||--o{ notifications : "receives"
+    users ||--o{ audit_logs : "performs"
+    users ||--o{ refund_requests : "requests"
+    users ||--o{ config_settings : "updates"
+    agents |o--o{ payments : "pays on behalf"
+
+    wallets ||--o{ ledger_entries : "records"
+    wallets ||--o{ payment_holds : "holds funds"
+    wallets ||--o{ payments : "pays from"
+
+    billers ||--|{ biller_services : "offers"
+    billers ||--o{ promotions : "discounted by"
+    billers ||--o{ reconciliation_reports : "settled in"
+    reconciliation_reports ||--o{ reconciliation_items : "contains"
+    billers ||--o{ biller_callbacks : "sends"
+    biller_services ||--|{ service_input_fields : "requires"
+    biller_services }o--|| fee_rules : "uses"
+    biller_services ||--o{ bill_inquiries : "inquired for"
+    biller_services ||--o{ payments : "paid for"
+
+    bill_inquiries |o--o| payments : "leads to"
+    payments ||--|{ payment_events : "history"
+    payments ||--o| payment_holds : "reserves"
+    payments ||--o{ ledger_entries : "creates"
+    payments ||--o{ notifications : "triggers"
+    payments ||--o{ biller_callbacks : "receives"
+    payments |o--o{ audit_logs : "referenced by"
+    refund_requests |o--o{ ledger_entries : "refund entry"
+    payments ||--o{ refund_requests : "may have"
+    payments |o--o{ reconciliation_items : "compared with"
+
+    users {
+        bigint id PK
+        varchar phone UK "unique, required"
+        varchar email "optional"
+        varchar password_hash
+        varchar full_name
+        varchar role "CUSTOMER, AGENT, ADMIN, SUPPORT (incl. reconciliation officer)"
+        varchar verification_level "BASIC or VERIFIED"
+        varchar language "AR or EN"
+        varchar status "ACTIVE or BLOCKED"
+        timestamp blocked_until "velocity or support block"
+        varchar block_reason "VELOCITY or SUPPORT"
+        timestamp created_at
+    }
+
+    agents {
+        bigint id PK
+        bigint user_id FK, UK "one agent profile per user"
+        varchar shop_name
+        decimal commission_rate "e.g. 0.4000 = 40 percent of fee"
+    }
+
+    wallets {
+        bigint id PK
+        bigint owner_user_id FK, UK "one wallet per customer or agent"
+        char currency "EGP"
+        timestamp created_at
+    }
+
+    ledger_entries {
+        bigint id PK
+        bigint wallet_id FK
+        bigint payment_id FK "null for top-ups"
+        bigint refund_request_id FK "only on REFUND entries"
+        varchar entry_type "TOPUP, HOLD, RELEASE, CHARGE, FEE_INCOME, COMMISSION, REFUND"
+        decimal available_delta "DECIMAL(12,2) signed, change to available balance"
+        decimal held_delta "DECIMAL(12,2) signed, change to held balance"
+        varchar description
+        timestamp created_at "append-only, never updated"
+    }
+
+    payment_holds {
+        bigint id PK
+        bigint payment_id FK, UK "one hold per payment"
+        bigint wallet_id FK
+        decimal amount "DECIMAL(12,2) amount plus fee"
+        varchar status "ACTIVE, RELEASED, CAPTURED"
+        timestamp created_at
+        timestamp released_at
+    }
+
+    billers {
+        bigint id PK
+        varchar code UK "ELECTROCO, AQUACO, TOPUPNET, NETCO"
+        varchar name
+        varchar protocol "REST_JSON, SOAP_XML, ASYNC_JSON, BATCH_FILE"
+        varchar base_url
+        int timeout_seconds "default 10"
+        boolean is_active
+    }
+
+    biller_services {
+        bigint id PK
+        bigint biller_id FK
+        bigint fee_rule_id FK
+        varchar code
+        varchar name
+        decimal min_amount "DECIMAL(12,2)"
+        decimal max_amount "DECIMAL(12,2)"
+        boolean is_active
+    }
+
+    service_input_fields {
+        bigint id PK
+        bigint service_id FK
+        varchar field_name "e.g. meter_number, phone_number"
+        varchar label
+        varchar data_type
+        boolean is_required
+    }
+
+    fee_rules {
+        bigint id PK
+        varchar name
+        varchar fee_type "FIXED, PERCENT, TIERED"
+        decimal fixed_amount "DECIMAL(12,2) e.g. 2.50"
+        decimal percent_rate "DECIMAL(6,4) e.g. 0.0150"
+        decimal min_fee "DECIMAL(12,2) e.g. 1.00"
+        decimal tier_limit "DECIMAL(12,2) e.g. 200.00"
+        decimal tier_low_fee "DECIMAL(12,2) fee up to the limit"
+        decimal tier_high_fee "DECIMAL(12,2) fee above the limit"
+    }
+
+    promotions {
+        bigint id PK
+        bigint biller_id FK
+        decimal fee_override "DECIMAL(12,2) default 0.00"
+        timestamp starts_at
+        timestamp ends_at
+        boolean is_active
+    }
+
+    bill_inquiries {
+        bigint id PK
+        bigint customer_id FK "references users"
+        bigint service_id FK
+        text input_values "JSON, e.g. meter number"
+        decimal amount_due "DECIMAL(12,2)"
+        decimal fee "DECIMAL(12,2)"
+        decimal total "DECIMAL(12,2)"
+        varchar status "OK, FAILED, EXPIRED"
+        timestamp created_at
+        timestamp expires_at
+    }
+
+    payments {
+        bigint id PK
+        varchar reference UK "shown to customer and support"
+        varchar idempotency_key UK "same key = same payment"
+        timestamp idempotency_expires_at "24 hours default"
+        bigint payer_user_id FK "references users"
+        bigint agent_id FK "null if customer paid alone"
+        bigint wallet_id FK "payer wallet"
+        bigint service_id FK
+        bigint inquiry_id FK "optional"
+        decimal amount "DECIMAL(12,2) bill amount"
+        decimal fee "DECIMAL(12,2)"
+        decimal total "DECIMAL(12,2) amount plus fee"
+        decimal commission "DECIMAL(12,2) agent share"
+        varchar state "INITIATED, FUNDS_HELD, SENT_TO_BILLER, COMPLETED, FAILED, UNKNOWN, REJECTED, REFUNDED"
+        varchar failure_reason
+        int query_attempts "re-queries done for UNKNOWN, max 3"
+        timestamp next_query_at "1, 5 then 15 minutes"
+        timestamp created_at
+        timestamp updated_at
+    }
+
+    payment_events {
+        bigint id PK
+        bigint payment_id FK
+        varchar from_state
+        varchar to_state
+        varchar reason
+        timestamp created_at
+    }
+
+    audit_logs {
+        bigint id PK
+        bigint actor_user_id FK "who"
+        varchar action "what"
+        varchar entity_type
+        bigint entity_id
+        bigint payment_id FK "related transaction, optional"
+        decimal amount "DECIMAL(12,2) for money movements"
+        varchar reason "why"
+        text old_value
+        text new_value
+        timestamp created_at "when, append-only"
+    }
+
+    notifications {
+        bigint id PK
+        bigint user_id FK
+        bigint payment_id FK
+        varchar channel "SMS, PUSH, EMAIL"
+        varchar message
+        varchar status "PENDING, SENT, UNDELIVERED"
+        int retry_count "max 3"
+        timestamp created_at
+    }
+
+    reconciliation_reports {
+        bigint id PK
+        bigint biller_id FK
+        date report_date "unique per biller and date"
+        int matched_count
+        int discrepancy_count
+        timestamp generated_at
+    }
+
+    reconciliation_items {
+        bigint id PK
+        bigint report_id FK
+        bigint payment_id FK "null if PayLink has no match"
+        varchar biller_reference
+        decimal biller_amount "DECIMAL(12,2)"
+        varchar biller_status
+        decimal paylink_amount "DECIMAL(12,2)"
+        varchar paylink_state
+        varchar result "MATCHED, STATE_MISMATCH, MISSING_IN_PAYLINK, MISSING_IN_BILLER"
+    }
+
+    biller_callbacks {
+        bigint id PK
+        bigint payment_id FK
+        bigint biller_id FK
+        varchar external_ref "callback id from TopUpNet"
+        varchar result "SUCCESS or FAILED"
+        boolean is_duplicate "true = ignored and logged"
+        timestamp received_at
+    }
+
+    refund_requests {
+        bigint id PK
+        bigint payment_id FK
+        bigint requested_by FK "references users"
+        bigint reviewed_by FK "support user, null until reviewed"
+        decimal amount "DECIMAL(12,2) total approved refunds never exceed payment amount"
+        varchar reason "customer reason"
+        varchar review_note "rejection or approval note"
+        varchar status "PENDING_REVIEW, APPROVED, REJECTED; only one APPROVED per payment"
+        timestamp created_at
+        timestamp reviewed_at
+    }
+
+    config_settings {
+        varchar setting_key PK "e.g. daily_limit_basic"
+        varchar setting_value "e.g. 5000.00"
+        bigint updated_by FK "references users"
+        timestamp updated_at
+    }
