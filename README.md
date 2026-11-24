@@ -117,3 +117,62 @@ The existing test verifies that the `/health` endpoint returns HTTP status code 
 ## Collaboration
 
 Development takes place in feature branches. Changes are submitted through GitHub Pull Requests before being merged into `main`.
+
+
+## Running PayLink with Docker
+
+### Prerequisites
+
+- Docker Desktop with Docker Compose
+- Git
+
+### Setup
+
+1. Clone the PayLink repository and open its folder.
+2. Create a local environment file from the example:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+3. Open `.env` and replace `replace_with_your_local_password` with a local development password.
+4. Build and start the services:
+
+   ```powershell
+   docker compose up -d --build
+   ```
+
+5. Check the containers:
+
+   ```powershell
+   docker compose ps
+   ```
+
+### Verify
+
+- Home: http://localhost:8000/
+- API health: http://localhost:8000/health
+- Database connection: http://localhost:8000/db-health
+
+The database service should report healthy.
+
+### View logs
+
+```powershell
+docker compose logs -f
+```
+
+### Stop the application
+
+```powershell
+docker compose down
+```
+
+This preserves the PostgreSQL named volume. Avoid `docker compose down -v` unless you intentionally want to delete the local database data.
+
+### Notes
+
+- The `.env` file contains local credentials and must not be committed to Git.
+- The `.env.example` file is a template and can be committed.
+- Docker Compose builds the FastAPI image and starts PostgreSQL automatically.
+- The `/db-health` endpoint is intended for local development testing.
