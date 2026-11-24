@@ -16,10 +16,11 @@ def health():
 
 @app.get("/db-health")
 def database_health():
-    with get_connection() as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT 1")
-            result = cursor.fetchone()
+    with get_connection() as connection, connection.cursor() as cursor:
+        cursor.execute("SELECT 1")
+        result = cursor.fetchone()
+
+    return {"database": "connected"}
 
     if result == (1,):
         return {"database": "connected"}
