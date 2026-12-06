@@ -6,4 +6,8 @@ def payment_success_message(
     biller_name: str,
     amount: Decimal,
 ) -> str:
-    raise NotImplementedError
+    return (
+        f"Your payment of {amount:.2f} EGP "
+        f"to {biller_name} was successful. "
+        f"Reference: {payment_reference}."
+    )
