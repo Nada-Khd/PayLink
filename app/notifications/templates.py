@@ -6,6 +6,7 @@ def payment_success_message(
     biller_name: str,
     amount: Decimal,
 ) -> str:
+    """Generate a customer notification for a successful payment."""
     return (
         f"Your payment of {amount:.2f} EGP "
         f"to {biller_name} was successful. "
