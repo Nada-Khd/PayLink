@@ -1,16 +1,30 @@
 from decimal import Decimal
 
 
+def _format_payment_message(
+    payment_reference: str,
+    biller_name: str,
+    amount: Decimal,
+    outcome: str,
+) -> str:
+    return (
+        f"Your payment of {amount:.2f} EGP "
+        f"to {biller_name} {outcome} "
+        f"Reference: {payment_reference}."
+    )
+
+
 def payment_success_message(
     payment_reference: str,
     biller_name: str,
     amount: Decimal,
 ) -> str:
     """Generate a customer notification for a successful payment."""
-    return (
-        f"Your payment of {amount:.2f} EGP "
-        f"to {biller_name} was successful. "
-        f"Reference: {payment_reference}."
+    return _format_payment_message(
+        payment_reference,
+        biller_name,
+        amount,
+        "was successful.",
     )
 
 
@@ -20,9 +34,10 @@ def payment_failure_message(
     amount: Decimal,
     failure_reason: str,
 ) -> str:
-    return (
-        f"Your payment of {amount:.2f} EGP "
-        f"to {biller_name} was unsuccessful. "
-        f"Reason: {failure_reason}. "
-        f"Reference: {payment_reference}."
+    """Generate a customer notification for a failed payment."""
+    return _format_payment_message(
+        payment_reference,
+        biller_name,
+        amount,
+        f"was unsuccessful. Reason: {failure_reason}.",
     )
