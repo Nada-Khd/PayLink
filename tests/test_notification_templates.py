@@ -1,6 +1,9 @@
 from decimal import Decimal
 
-from app.notifications.templates import payment_success_message
+from app.notifications.templates import (
+    payment_failure_message,
+    payment_success_message,
+)
 
 
 def test_payment_success_message():
@@ -13,4 +16,18 @@ def test_payment_success_message():
     assert message == (
         "Your payment of 350.00 EGP to ElectroCo "
         "was successful. Reference: PAY-001."
+    )
+
+def test_payment_failure_message():
+    message = payment_failure_message(
+        payment_reference="PAY-002",
+        biller_name="AquaCo",
+        amount=Decimal("200.00"),
+        failure_reason="Invalid customer account number",
+    )
+
+    assert message == (
+        "Your payment of 200.00 EGP to AquaCo was unsuccessful. "
+        "Reason: Invalid customer account number. "
+        "Reference: PAY-002."
     )

@@ -12,3 +12,12 @@ def payment_success_message(
         f"to {biller_name} was successful. "
         f"Reference: {payment_reference}."
     )
+
+
+def payment_failure_message(
+    payment_reference: str,
+    biller_name: str,
+    amount: Decimal,
+    failure_reason: str,
+) -> str:
+    raise NotImplementedError
