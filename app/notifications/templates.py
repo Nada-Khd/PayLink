@@ -20,4 +20,9 @@ def payment_failure_message(
     amount: Decimal,
     failure_reason: str,
 ) -> str:
-    raise NotImplementedError
+    return (
+        f"Your payment of {amount:.2f} EGP "
+        f"to {biller_name} was unsuccessful. "
+        f"Reason: {failure_reason}. "
+        f"Reference: {payment_reference}."
+    )
