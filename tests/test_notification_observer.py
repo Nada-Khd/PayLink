@@ -1,3 +1,5 @@
+import logging
+
 from decimal import Decimal
 
 from app.notifications.observer import (
@@ -92,3 +94,48 @@ def test_unsubscribe_unregistered_observer():
     publisher.publish(create_payment_event())
 
     assert observer.received_events == []
+
+class FailingObserver(PaymentObserver):
+
+    def update(self, event: PaymentEvent) -> None:
+        raise RuntimeError("Observer failed")
+
+
+def test_observer_failure_does_not_stop_publication(caplog):
+    publisher = PaymentEventPublisher()
+    failing_observer = FailingObserver()
+    working_observer = FakeObserver()
+    event = create_payment_event()
+
+    publisher.subscribe(failing_observer)
+    publisher.subscribe(working_observer)
+
+    with caplog.at_level(logging.ERROR):
+        publisher.publish(event)
+
+    assert working_observer.received_events == [event]
+    assert "Observer failed" in caplog.text
+
+
+def test_observer_can_unsubscribe_during_publication():
+    publisher = PaymentEventPublisher()
+    event = create_payment_event()
+
+    class SelfRemovingObserver(PaymentObserver):
+
+        def update(self, event: PaymentEvent) -> None:
+            publisher.unsubscribe(self)
+
+    removing_observer = SelfRemovingObserver()
+    working_observer = FakeObserver()
+
+    publisher.subscribe(removing_observer)
+    publisher.subscribe(working_observer)
+
+    publisher.publish(event)
+
+    assert working_observer.received_events == [event]
+
+    publisher.publish(event)
+
+    assert working_observer.received_events == [event, event]
