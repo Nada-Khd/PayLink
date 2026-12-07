@@ -1,6 +1,9 @@
+import logging
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from decimal import Decimal
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -34,5 +37,8 @@ class PaymentEventPublisher:
             self._observers.remove(observer)
 
     def publish(self, event: PaymentEvent) -> None:
-        for observer in self._observers:
-            observer.update(event)
+        for observer in self._observers.copy():
+            try:
+                observer.update(event)
+            except Exception:
+                logger.exception("Payment observer failed")
