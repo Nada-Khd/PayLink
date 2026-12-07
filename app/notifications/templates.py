@@ -49,4 +49,9 @@ def payment_rejection_message(
     rejection_reason: str,
 ) -> str:
     """Generate a customer notification for a rejected payment."""
-    raise NotImplementedError
+    return _format_payment_message(
+    payment_reference,
+    biller_name,
+    amount,
+    f"was rejected. Reason: {rejection_reason}.",
+)
