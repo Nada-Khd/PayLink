@@ -1,5 +1,7 @@
 ﻿from decimal import Decimal
 
+import pytest
+
 from app.notifications.templates import (
     payment_failure_message,
     payment_pending_message,
@@ -131,7 +133,7 @@ def test_payment_rejection_message_arabic():
         "الرقم المرجعي: PAY-003."
     )
 
-    
+
 def test_payment_pending_message_arabic():
     message = payment_pending_message(
         payment_reference="PAY-005",
@@ -158,4 +160,43 @@ def test_payment_refund_message_arabic():
         "تم رد مبلغ 305.00 جنيه مصري إلى محفظتك "
         "عن عملية الدفع إلى ElectroCo. "
         "الرقم المرجعي: PAY-006."
+    )
+
+def test_unsupported_language():
+    with pytest.raises(ValueError, match="Unsupported language"):
+        payment_success_message(
+            payment_reference="PAY-001",
+            biller_name="ElectroCo",
+            amount=Decimal("350.00"),
+            language="FR",
+        )
+
+
+def test_lowercase_arabic_language():
+    message = payment_success_message(
+        payment_reference="PAY-001",
+        biller_name="ElectroCo",
+        amount=Decimal("350.00"),
+        language="ar",
+    )
+
+    assert message == (
+        "تم دفع مبلغ 350.00 جنيه مصري إلى ElectroCo بنجاح. "
+        "الرقم المرجعي: PAY-001."
+    )
+
+
+def test_insufficient_balance_message_arabic():
+    message = payment_rejection_message(
+        payment_reference="PAY-004",
+        biller_name="ElectroCo",
+        amount=Decimal("500.00"),
+        rejection_reason="الرصيد غير كافٍ",
+        language="AR",
+    )
+
+    assert message == (
+        "تم رفض دفع مبلغ 500.00 جنيه مصري إلى ElectroCo. "
+        "السبب: الرصيد غير كافٍ. "
+        "الرقم المرجعي: PAY-004."
     )
