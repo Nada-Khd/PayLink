@@ -3,6 +3,7 @@
 from app.notifications.templates import (
     payment_failure_message,
     payment_pending_message,
+    payment_refund_message,
     payment_rejection_message,
     payment_success_message,
 )
@@ -72,4 +73,16 @@ def test_payment_pending_message():
     assert message == (
         "Your payment of 250.00 EGP to AquaCo "
         "is still being processed. Reference: PAY-005."
+    )
+
+def test_payment_refund_message():
+    message = payment_refund_message(
+        payment_reference="PAY-006",
+        biller_name="ElectroCo",
+        refunded_amount=Decimal("305.00"),
+    )
+
+    assert message == (
+        "A refund of 305.00 EGP for your payment to ElectroCo "
+        "has been returned to your wallet. Reference: PAY-006."
     )

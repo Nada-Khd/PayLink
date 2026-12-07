@@ -68,3 +68,11 @@ def payment_pending_message(
     amount,
     "is still being processed.",
 )
+
+def payment_refund_message(
+    payment_reference: str,
+    biller_name: str,
+    refunded_amount: Decimal,
+) -> str:
+    """Generate a customer notification for a refunded payment."""
+    raise NotImplementedError
