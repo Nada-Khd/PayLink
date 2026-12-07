@@ -15,4 +15,8 @@ def send_with_retry(
     message: str,
     max_retries: int = 3,
 ) -> DeliveryResult:
-    raise NotImplementedError
+    for retry_count in range(max_retries + 1):
+        if channel.send(recipient, message):
+            return DeliveryResult("SENT", retry_count)
+
+    return DeliveryResult("UNDELIVERED", max_retries)
