@@ -86,3 +86,16 @@ def test_payment_refund_message():
         "A refund of 305.00 EGP for your payment to ElectroCo "
         "has been returned to your wallet. Reference: PAY-006."
     )
+
+def test_payment_success_message_arabic():
+    message = payment_success_message(
+        payment_reference="PAY-001",
+        biller_name="ElectroCo",
+        amount=Decimal("350.00"),
+        language="AR",
+    )
+
+    assert message == (
+        "تم دفع مبلغ 350.00 جنيه مصري إلى ElectroCo بنجاح. "
+        "الرقم المرجعي: PAY-001."
+    )
