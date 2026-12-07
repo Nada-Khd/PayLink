@@ -1,7 +1,7 @@
 from abc import ABC, abstractmethod
 
 from app.notifications.channels import NotificationChannel
-from app.notifications.retry import DeliveryResult
+from app.notifications.retry import DeliveryResult, send_with_retry
 
 
 class NotificationCommand(ABC):
@@ -26,4 +26,9 @@ class SendNotificationCommand(NotificationCommand):
         self.max_retries = max_retries
 
     def execute(self) -> DeliveryResult:
-        raise NotImplementedError
+        return send_with_retry(
+            self.channel,
+            self.recipient,
+            self.message,
+            self.max_retries,
+        )
