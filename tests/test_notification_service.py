@@ -146,3 +146,108 @@ def test_missing_phone_number():
 
     with pytest.raises(ValueError, match="phone"):
         service.build_commands(event, contact)
+
+
+def test_send_notification_all_channels():
+    calls = []
+
+    def fake_provider(recipient, message):
+        calls.append((recipient, message))
+        return True
+
+    service = NotificationService({
+        "SMS": SMSChannel(fake_provider),
+        "EMAIL": EmailChannel(fake_provider),
+        "PUSH": PushChannel(fake_provider),
+    })
+
+    event = create_event("COMPLETED")
+
+    contact = CustomerContact(
+        phone="01012345678",
+        email="customer@example.com",
+        push_token="device-001",
+    )
+
+    results = service.send_notification(event, contact)
+
+    assert set(results) == {"SMS", "EMAIL", "PUSH"}
+
+    for result in results.values():
+        assert result.status == "SENT"
+        assert result.retry_count == 0
+
+    message = service.build_message(event)
+
+    assert calls == [
+        (contact.phone, message),
+        (contact.email, message),
+        (contact.push_token, message),
+    ]
+
+
+def test_send_notification_with_retry():
+    responses = iter([False, False, True])
+    calls = []
+
+    def fake_provider(recipient, message):
+        calls.append((recipient, message))
+        return next(responses)
+
+    service = NotificationService({
+        "SMS": SMSChannel(fake_provider),
+    })
+
+    event = create_event("COMPLETED")
+    contact = CustomerContact(phone="01012345678")
+
+    results = service.send_notification(event, contact)
+
+    assert set(results) == {"SMS"}
+    assert results["SMS"].status == "SENT"
+    assert results["SMS"].retry_count == 2
+    assert len(calls) == 3
+
+
+def test_failed_sms_does_not_stop_other_channels():
+    sms_calls = []
+    email_calls = []
+    push_calls = []
+
+    def failing_sms_provider(recipient, message):
+        sms_calls.append((recipient, message))
+        return False
+
+    def email_provider(recipient, message):
+        email_calls.append((recipient, message))
+        return True
+
+    def push_provider(recipient, message):
+        push_calls.append((recipient, message))
+        return True
+
+    service = NotificationService({
+        "SMS": SMSChannel(failing_sms_provider),
+        "EMAIL": EmailChannel(email_provider),
+        "PUSH": PushChannel(push_provider),
+    })
+
+    event = create_event("COMPLETED")
+
+    contact = CustomerContact(
+        phone="01012345678",
+        email="customer@example.com",
+        push_token="device-001",
+    )
+
+    results = service.send_notification(event, contact)
+
+    assert results["SMS"].status == "UNDELIVERED"
+    assert results["SMS"].retry_count == 3
+
+    assert results["EMAIL"].status == "SENT"
+    assert results["PUSH"].status == "SENT"
+
+    assert len(sms_calls) == 4
+    assert len(email_calls) == 1
+    assert len(push_calls) == 1

@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from app.notifications.channels import NotificationChannel
 from app.notifications.commands import SendNotificationCommand
 from app.notifications.observer import PaymentEvent
+from app.notifications.retry import DeliveryResult
 from app.notifications.templates import (
     payment_failure_message,
     payment_pending_message,
@@ -103,3 +104,10 @@ class NotificationService:
             )
 
         return commands
+
+    def send_notification(
+        self,
+        event: PaymentEvent,
+        contact: CustomerContact,
+    ) -> dict[str, DeliveryResult]:
+        raise NotImplementedError
