@@ -46,3 +46,17 @@ def test_payment_rejection_message():
         "Reason: Daily payment limit exceeded. "
         "Reference: PAY-003."
     )
+
+def test_insufficient_balance_message():
+    message = payment_rejection_message(
+        payment_reference="PAY-004",
+        biller_name="ElectroCo",
+        amount=Decimal("500.00"),
+        rejection_reason="Insufficient wallet balance",
+    )
+
+    assert message == (
+        "Your payment of 500.00 EGP to ElectroCo was rejected. "
+        "Reason: Insufficient wallet balance. "
+        "Reference: PAY-004."
+    )
