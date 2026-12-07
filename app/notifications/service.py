@@ -1,3 +1,7 @@
+from dataclasses import dataclass
+
+from app.notifications.channels import NotificationChannel
+from app.notifications.commands import SendNotificationCommand
 from app.notifications.observer import PaymentEvent
 from app.notifications.templates import (
     payment_failure_message,
@@ -8,7 +12,21 @@ from app.notifications.templates import (
 )
 
 
+@dataclass(frozen=True)
+class CustomerContact:
+    phone: str
+    email: str | None = None
+    push_token: str | None = None
+    language: str = "EN"
+
+
 class NotificationService:
+
+    def __init__(
+        self,
+        channels: dict[str, NotificationChannel] | None = None,
+    ):
+        self.channels = channels if channels is not None else {}
 
     def build_message(
         self,
@@ -51,3 +69,10 @@ class NotificationService:
             )
 
         raise ValueError(f"Unsupported payment status: {event.status}")
+
+    def build_commands(
+        self,
+        event: PaymentEvent,
+        contact: CustomerContact,
+    ) -> dict[str, SendNotificationCommand]:
+        raise NotImplementedError
