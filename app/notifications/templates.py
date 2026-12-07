@@ -75,4 +75,9 @@ def payment_refund_message(
     refunded_amount: Decimal,
 ) -> str:
     """Generate a customer notification for a refunded payment."""
-    raise NotImplementedError
+    return (
+    f"A refund of {refunded_amount:.2f} EGP "
+    f"for your payment to {biller_name} "
+    f"has been returned to your wallet. "
+    f"Reference: {payment_reference}."
+)
