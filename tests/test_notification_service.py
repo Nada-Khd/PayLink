@@ -1,3 +1,4 @@
+import logging
 from decimal import Decimal
 
 import pytest
@@ -251,3 +252,45 @@ def test_failed_sms_does_not_stop_other_channels():
     assert len(sms_calls) == 4
     assert len(email_calls) == 1
     assert len(push_calls) == 1
+
+def test_unexpected_provider_exception_is_isolated(caplog):
+    calls = []
+
+    def failing_provider(recipient, message):
+        calls.append("SMS")
+        raise RuntimeError("Unexpected provider error")
+
+    def email_provider(recipient, message):
+        calls.append("EMAIL")
+        return True
+
+    def push_provider(recipient, message):
+        calls.append("PUSH")
+        return True
+
+    service = NotificationService({
+        "SMS": SMSChannel(failing_provider),
+        "EMAIL": EmailChannel(email_provider),
+        "PUSH": PushChannel(push_provider),
+    })
+
+    event = create_event("COMPLETED")
+
+    contact = CustomerContact(
+        phone="01012345678",
+        email="customer@example.com",
+        push_token="device-001",
+    )
+
+    with caplog.at_level(logging.ERROR):
+        results = service.send_notification(event, contact)
+
+    assert results["SMS"].status == "ERROR"
+    assert results["SMS"].retry_count is None
+
+    assert results["EMAIL"].status == "SENT"
+    assert results["PUSH"].status == "SENT"
+
+    assert calls == ["SMS", "EMAIL", "PUSH"]
+
+    assert "Unexpected provider error" in caplog.text
