@@ -110,4 +110,12 @@ class NotificationService:
         event: PaymentEvent,
         contact: CustomerContact,
     ) -> dict[str, DeliveryResult]:
-        raise NotImplementedError
+
+        commands = self.build_commands(event, contact)
+
+        results = {}
+
+        for name, command in commands.items():
+            results[name] = command.execute()
+
+        return results
