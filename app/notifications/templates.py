@@ -1,6 +1,15 @@
 from decimal import Decimal
 
 
+def _normalize_language(language: str) -> str:
+    language = language.upper()
+
+    if language not in ("EN", "AR"):
+        raise ValueError(f"Unsupported language: {language}")
+
+    return language
+
+
 def _format_payment_message(
     payment_reference: str,
     biller_name: str,
@@ -21,7 +30,7 @@ def payment_success_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a successful payment."""
-    if language == "AR":
+    if _normalize_language(language) == "AR":
         return (
             f"تم دفع مبلغ {amount:.2f} جنيه مصري "
             f"إلى {biller_name} بنجاح. "
@@ -44,7 +53,7 @@ def payment_failure_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a failed payment."""
-    if language == "AR":
+    if _normalize_language(language) == "AR":
         return (
             f"فشل دفع مبلغ {amount:.2f} جنيه مصري إلى {biller_name}. "
             f"السبب: {failure_reason}. "
@@ -67,7 +76,7 @@ def payment_rejection_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a rejected payment."""
-    if language == "AR":
+    if _normalize_language(language) == "AR":
         return (
             f"تم رفض دفع مبلغ {amount:.2f} جنيه مصري إلى {biller_name}. "
             f"السبب: {rejection_reason}. "
@@ -89,7 +98,7 @@ def payment_pending_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a pending payment."""
-    if language == "AR":
+    if _normalize_language(language) == "AR":
         return (
             f"عملية دفع مبلغ {amount:.2f} جنيه مصري إلى {biller_name} "
             "لا تزال قيد المعالجة. "
@@ -111,7 +120,7 @@ def payment_refund_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a refunded payment."""
-    if language == "AR":
+    if _normalize_language(language) == "AR":
         return (
             f"تم رد مبلغ {refunded_amount:.2f} جنيه مصري إلى محفظتك "
             f"عن عملية الدفع إلى {biller_name}. "
