@@ -15,8 +15,14 @@ def send_with_retry(
     message: str,
     max_retries: int = 3,
 ) -> DeliveryResult:
+    if not 0 <= max_retries <= 3:
+        raise ValueError("max_retries must be between 0 and 3")
+
     for retry_count in range(max_retries + 1):
-        if channel.send(recipient, message):
-            return DeliveryResult("SENT", retry_count)
+        try:
+            if channel.send(recipient, message):
+                return DeliveryResult("SENT", retry_count)
+        except (ConnectionError, TimeoutError):
+            continue
 
     return DeliveryResult("UNDELIVERED", max_retries)
