@@ -55,3 +55,11 @@ def payment_rejection_message(
     amount,
     f"was rejected. Reason: {rejection_reason}.",
 )
+
+def payment_pending_message(
+    payment_reference: str,
+    biller_name: str,
+    amount: Decimal,
+) -> str:
+    """Generate a customer notification for a pending payment."""
+    raise NotImplementedError

@@ -4,6 +4,7 @@ from app.notifications.templates import (
     payment_failure_message,
     payment_rejection_message,
     payment_success_message,
+    payment_pending_message,
 )
 
 
@@ -59,4 +60,16 @@ def test_insufficient_balance_message():
         "Your payment of 500.00 EGP to ElectroCo was rejected. "
         "Reason: Insufficient wallet balance. "
         "Reference: PAY-004."
+    )
+
+def test_payment_pending_message():
+    message = payment_pending_message(
+        payment_reference="PAY-005",
+        biller_name="AquaCo",
+        amount=Decimal("250.00"),
+    )
+
+    assert message == (
+        "Your payment of 250.00 EGP to AquaCo "
+        "is still being processed. Reference: PAY-005."
     )
