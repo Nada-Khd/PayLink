@@ -41,3 +41,12 @@ def payment_failure_message(
         amount,
         f"was unsuccessful. Reason: {failure_reason}.",
     )
+
+def payment_rejection_message(
+    payment_reference: str,
+    biller_name: str,
+    amount: Decimal,
+    rejection_reason: str,
+) -> str:
+    """Generate a customer notification for a rejected payment."""
+    raise NotImplementedError
