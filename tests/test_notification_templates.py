@@ -99,3 +99,63 @@ def test_payment_success_message_arabic():
         "تم دفع مبلغ 350.00 جنيه مصري إلى ElectroCo بنجاح. "
         "الرقم المرجعي: PAY-001."
     )
+
+def test_payment_failure_message_arabic():
+    message = payment_failure_message(
+        payment_reference="PAY-002",
+        biller_name="AquaCo",
+        amount=Decimal("200.00"),
+        failure_reason="رقم حساب العميل غير صحيح",
+        language="AR",
+    )
+
+    assert message == (
+        "فشل دفع مبلغ 200.00 جنيه مصري إلى AquaCo. "
+        "السبب: رقم حساب العميل غير صحيح. "
+        "الرقم المرجعي: PAY-002."
+    )
+
+
+def test_payment_rejection_message_arabic():
+    message = payment_rejection_message(
+        payment_reference="PAY-003",
+        biller_name="ElectroCo",
+        amount=Decimal("350.00"),
+        rejection_reason="تم تجاوز الحد اليومي للدفع",
+        language="AR",
+    )
+
+    assert message == (
+        "تم رفض دفع مبلغ 350.00 جنيه مصري إلى ElectroCo. "
+        "السبب: تم تجاوز الحد اليومي للدفع. "
+        "الرقم المرجعي: PAY-003."
+    )
+
+    
+def test_payment_pending_message_arabic():
+    message = payment_pending_message(
+        payment_reference="PAY-005",
+        biller_name="AquaCo",
+        amount=Decimal("250.00"),
+        language="AR",
+    )
+
+    assert message == (
+        "عملية دفع مبلغ 250.00 جنيه مصري إلى AquaCo "
+        "لا تزال قيد المعالجة. "
+        "الرقم المرجعي: PAY-005."
+    )
+
+def test_payment_refund_message_arabic():
+    message = payment_refund_message(
+        payment_reference="PAY-006",
+        biller_name="ElectroCo",
+        refunded_amount=Decimal("305.00"),
+        language="AR",
+    )
+
+    assert message == (
+        "تم رد مبلغ 305.00 جنيه مصري إلى محفظتك "
+        "عن عملية الدفع إلى ElectroCo. "
+        "الرقم المرجعي: PAY-006."
+    )
