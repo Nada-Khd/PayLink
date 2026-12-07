@@ -6,7 +6,7 @@ from app.notifications.channels import NotificationChannel
 @dataclass
 class DeliveryResult:
     status: str
-    retry_count: int
+    retry_count: int | None
 
 
 def send_with_retry(

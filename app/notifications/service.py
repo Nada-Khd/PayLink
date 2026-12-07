@@ -1,3 +1,4 @@
+import logging
 from dataclasses import dataclass
 
 from app.notifications.channels import NotificationChannel
@@ -11,6 +12,8 @@ from app.notifications.templates import (
     payment_rejection_message,
     payment_success_message,
 )
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -116,6 +119,13 @@ class NotificationService:
         results = {}
 
         for name, command in commands.items():
-            results[name] = command.execute()
+            try:
+                results[name] = command.execute()
+            except Exception:
+                logger.exception(
+                    "Notification command failed for channel %s",
+                    name,
+                )
+                results[name] = DeliveryResult("ERROR", None)
 
         return results
