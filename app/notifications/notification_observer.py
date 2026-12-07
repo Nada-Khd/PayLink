@@ -15,4 +15,6 @@ class NotificationObserver(PaymentObserver):
         self.customer_lookup = customer_lookup
 
     def update(self, event: PaymentEvent) -> None:
-        raise NotImplementedError
+        contact = self.customer_lookup(event.user_id)
+
+        self.service.send_notification(event, contact)
