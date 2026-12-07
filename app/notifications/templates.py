@@ -18,8 +18,16 @@ def payment_success_message(
     payment_reference: str,
     biller_name: str,
     amount: Decimal,
+    language: str = "EN",
 ) -> str:
     """Generate a customer notification for a successful payment."""
+    if language == "AR":
+        return (
+            f"تم دفع مبلغ {amount:.2f} جنيه مصري "
+            f"إلى {biller_name} بنجاح. "
+            f"الرقم المرجعي: {payment_reference}."
+        )
+
     return _format_payment_message(
         payment_reference,
         biller_name,
