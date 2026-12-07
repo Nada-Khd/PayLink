@@ -26,10 +26,13 @@ class PaymentEventPublisher:
         self._observers: list[PaymentObserver] = []
 
     def subscribe(self, observer: PaymentObserver) -> None:
-        raise NotImplementedError
+        if observer not in self._observers:
+            self._observers.append(observer)
 
     def unsubscribe(self, observer: PaymentObserver) -> None:
-        raise NotImplementedError
+        if observer in self._observers:
+            self._observers.remove(observer)
 
     def publish(self, event: PaymentEvent) -> None:
-        raise NotImplementedError
+        for observer in self._observers:
+            observer.update(event)
