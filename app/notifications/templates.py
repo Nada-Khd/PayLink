@@ -62,4 +62,9 @@ def payment_pending_message(
     amount: Decimal,
 ) -> str:
     """Generate a customer notification for a pending payment."""
-    raise NotImplementedError
+    return _format_payment_message(
+    payment_reference,
+    biller_name,
+    amount,
+    "is still being processed.",
+)

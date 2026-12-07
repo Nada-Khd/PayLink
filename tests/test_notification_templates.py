@@ -2,9 +2,9 @@
 
 from app.notifications.templates import (
     payment_failure_message,
+    payment_pending_message,
     payment_rejection_message,
     payment_success_message,
-    payment_pending_message,
 )
 
 
