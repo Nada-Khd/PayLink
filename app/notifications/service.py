@@ -75,4 +75,31 @@ class NotificationService:
         event: PaymentEvent,
         contact: CustomerContact,
     ) -> dict[str, SendNotificationCommand]:
-        raise NotImplementedError
+
+        if not contact.phone:
+            raise ValueError("Customer phone number is required")
+
+        message = self.build_message(event, contact.language)
+
+        recipients = {
+            "SMS": contact.phone,
+            "EMAIL": contact.email,
+            "PUSH": contact.push_token,
+        }
+
+        commands = {}
+
+        for name, recipient in recipients.items():
+            if not recipient:
+                continue
+
+            if name not in self.channels:
+                raise ValueError(f"Channel not configured: {name}")
+
+            commands[name] = SendNotificationCommand(
+                channel=self.channels[name],
+                recipient=recipient,
+                message=message,
+            )
+
+        return commands
