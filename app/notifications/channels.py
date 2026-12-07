@@ -15,16 +15,16 @@ class NotificationChannel(ABC):
 class SMSChannel(NotificationChannel):
 
     def send(self, recipient: str, message: str) -> bool:
-        raise NotImplementedError
+        return self.provider(recipient, message)
 
 
 class EmailChannel(NotificationChannel):
 
     def send(self, recipient: str, message: str) -> bool:
-        raise NotImplementedError
+        return self.provider(recipient, message)
 
 
 class PushChannel(NotificationChannel):
 
     def send(self, recipient: str, message: str) -> bool:
-        raise NotImplementedError
+        return self.provider(recipient, message)
