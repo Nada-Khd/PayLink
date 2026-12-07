@@ -62,3 +62,71 @@ def test_send_without_retries():
     assert result.status == "UNDELIVERED"
     assert result.retry_count == 0
     assert len(calls) == 1
+
+@pytest.mark.parametrize("invalid_retries", [-1, 4])
+def test_invalid_retry_limit(invalid_retries):
+    calls = []
+
+    def fake_provider(recipient, message):
+        calls.append((recipient, message))
+        return True
+
+    channel = SMSChannel(fake_provider)
+
+    with pytest.raises(ValueError, match="max_retries"):
+        send_with_retry(
+            channel,
+            "01012345678",
+            "Payment successful",
+            max_retries=invalid_retries,
+        )
+
+    assert calls == []
+
+
+@pytest.mark.parametrize(
+    "error_type",
+    [ConnectionError, TimeoutError],
+)
+def test_retry_after_provider_exception(error_type):
+    calls = []
+
+    def fake_provider(recipient, message):
+        calls.append((recipient, message))
+
+        if len(calls) == 1:
+            raise error_type("Provider unavailable")
+
+        return True
+
+    channel = SMSChannel(fake_provider)
+
+    result = send_with_retry(
+        channel,
+        "01012345678",
+        "Payment successful",
+    )
+
+    assert result.status == "SENT"
+    assert result.retry_count == 1
+    assert len(calls) == 2
+
+
+def test_provider_exceptions_exhaust_retries():
+    calls = []
+
+    def fake_provider(recipient, message):
+        calls.append((recipient, message))
+        raise ConnectionError("Provider unavailable")
+
+    channel = SMSChannel(fake_provider)
+
+    result = send_with_retry(
+        channel,
+        "01012345678",
+        "Payment successful",
+    )
+
+    assert result.status == "UNDELIVERED"
+    assert result.retry_count == 3
+    assert len(calls) == 4
