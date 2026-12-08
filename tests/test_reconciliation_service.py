@@ -3,8 +3,10 @@ from decimal import Decimal
 
 import pytest
 
-from app.reconciliation.models import PaymentRecord
-from app.reconciliation.service import ReconciliationService
+from app.reconciliation import (
+    PaymentRecord,
+    ReconciliationService,
+)
 
 
 def test_generate_matching_report(tmp_path):
