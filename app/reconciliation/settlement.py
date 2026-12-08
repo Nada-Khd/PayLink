@@ -29,41 +29,47 @@ def read_settlement_file(
     records = []
     seen_references = set()
 
-    with open(file_path, encoding="utf-8-sig", newline="") as file:
-        reader = csv.DictReader(file, strict=True)
+    try:
+        with open(file_path, encoding="utf-8-sig", newline="") as file:
+            reader = csv.DictReader(file, strict=True)
 
-        if (
-            not reader.fieldnames
-            or set(reader.fieldnames) != REQUIRED_COLUMNS
-            or len(reader.fieldnames) != len(REQUIRED_COLUMNS)
-        ):
-            raise ValueError("Invalid settlement columns")
+            if (
+                not reader.fieldnames
+                or set(reader.fieldnames) != REQUIRED_COLUMNS
+                or len(reader.fieldnames) != len(REQUIRED_COLUMNS)
+            ):
+                raise ValueError("Invalid settlement columns")
 
-        for row in reader:
-            if None in row or any(value is None for value in row.values()):
-                raise ValueError("Invalid settlement row")
+            for row in reader:
+                if None in row or any(
+                    value is None for value in row.values()
+                ):
+                    raise ValueError("Invalid settlement row")
 
-            reference = row["reference"].strip()
-            status = row["status"].strip()
-            amount = _parse_amount(row["amount"].strip())
+                reference = row["reference"].strip()
+                status = row["status"].strip()
+                amount = _parse_amount(row["amount"].strip())
 
-            if not reference:
-                raise ValueError("Missing payment reference")
+                if not reference:
+                    raise ValueError("Missing payment reference")
 
-            if reference in seen_references:
-                raise ValueError("Duplicate payment reference")
+                if reference in seen_references:
+                    raise ValueError("Duplicate payment reference")
 
-            if status not in VALID_STATUSES:
-                raise ValueError("Invalid settlement status")
+                if status not in VALID_STATUSES:
+                    raise ValueError("Invalid settlement status")
 
-            records.append(
-                SettlementRecord(
-                    reference=reference,
-                    amount=amount,
-                    status=status,
+                records.append(
+                    SettlementRecord(
+                        reference=reference,
+                        amount=amount,
+                        status=status,
+                    )
                 )
-            )
 
-            seen_references.add(reference)
+                seen_references.add(reference)
+
+    except csv.Error as error:
+        raise ValueError("Malformed settlement CSV") from error
 
     return records
