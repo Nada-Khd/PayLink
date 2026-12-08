@@ -144,3 +144,68 @@ def test_file_not_found(tmp_path):
 
     with pytest.raises(FileNotFoundError):
         read_settlement_file(file)
+
+def test_completely_empty_file(tmp_path):
+    file = tmp_path / "settlement.csv"
+
+    file.write_text("", encoding="utf-8")
+
+    with pytest.raises(ValueError):
+        read_settlement_file(file)
+
+
+def test_duplicate_columns(tmp_path):
+    file = tmp_path / "settlement.csv"
+
+    file.write_text(
+        "reference,amount,status,status\n"
+        "PAY-001,350.00,SUCCESS,SUCCESS\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        read_settlement_file(file)
+
+
+def test_extra_column(tmp_path):
+    file = tmp_path / "settlement.csv"
+
+    file.write_text(
+        "reference,amount,status,extra\n"
+        "PAY-001,350.00,SUCCESS,EXTRA\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        read_settlement_file(file)
+
+
+def test_malformed_csv(tmp_path):
+    file = tmp_path / "settlement.csv"
+
+    file.write_text(
+        "reference,amount,status\n"
+        'PAY-001,350.00,"SUCCESS\n',
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ValueError):
+        read_settlement_file(file)
+
+
+def test_utf8_bom_file(tmp_path):
+    file = tmp_path / "settlement.csv"
+
+    file.write_text(
+        "reference,amount,status\n"
+        "PAY-001,350.00,SUCCESS\n",
+        encoding="utf-8-sig",
+    )
+
+    assert read_settlement_file(file) == [
+        SettlementRecord(
+            "PAY-001",
+            Decimal("350.00"),
+            "SUCCESS",
+        )
+    ]
