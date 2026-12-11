@@ -8,6 +8,16 @@ jobs:
   backend-checks:
     runs-on: ubuntu-latest
 
+    env:
+      DB_SERVER: localhost
+      DB_PORT: "1433"
+      DB_NAME: PayLink
+      DB_DRIVER: ODBC Driver 18 for SQL Server
+      DB_TRUSTED_CONNECTION: "no"
+      DB_TRUST_SERVER_CERTIFICATE: "yes"
+      DB_USER: ci_user
+      DB_PASSWORD: ci_placeholder
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -17,11 +27,15 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install dependencies
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y unixodbc
+
+      - name: Install Python dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt
-          python -m pip install ruff
 
       - name: Lint Python code
         run: python -m ruff check app tests
@@ -30,4 +44,7 @@ jobs:
         run: python -m compileall -q app tests
 
       - name: Run automated tests
-        run: python -m pytest
+        run: python -m pytest -v
+
+      - name: Build Docker image
+        run: docker build -t paylink-api:ci .
