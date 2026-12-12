@@ -7,6 +7,7 @@ from app.reconciliation.models import (
 STATE_MAPPING = {
     "COMPLETED": "SUCCESS",
     "FAILED": "FAILED",
+    "REFUNDED": "FAILED",
 }
 
 
@@ -14,6 +15,7 @@ def _compare_records(
     payment: PaymentRecord | None,
     settlement: SettlementRecord | None,
 ) -> ReconciliationItem:
+
     if payment is None:
         result = "MISSING_IN_PAYLINK"
 
@@ -40,6 +42,7 @@ def compare_payments(
     payments: list[PaymentRecord],
     settlements: list[SettlementRecord],
 ) -> list[ReconciliationItem]:
+
     payment_map = {
         payment.reference: payment
         for payment in payments
@@ -61,6 +64,7 @@ def compare_payments(
     items = []
 
     for reference in sorted(references):
+
         payment = payment_map.get(reference)
         settlement = settlement_map.get(reference)
 
