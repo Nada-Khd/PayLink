@@ -14,6 +14,7 @@ class PaymentEvent:
     amount: Decimal
     status: str
     reason: str | None = None
+    event_id: int | None = None
 
 
 class PaymentObserver(ABC):

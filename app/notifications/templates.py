@@ -10,6 +10,85 @@ def _normalize_language(language: str) -> str:
     return language
 
 
+def _safe_payment_reason(reason: str, language: str) -> str:
+    """Convert internal reasons into safe customer-facing messages."""
+
+    language = _normalize_language(language)
+    normalized = (reason or "").strip().lower().rstrip(".")
+
+    safe_reasons = {
+        "insufficient funds": (
+            "Insufficient funds",
+            "الرصيد غير كافٍ",
+        ),
+        "hold funds: insufficient funds": (
+            "Insufficient funds",
+            "الرصيد غير كافٍ",
+        ),
+        "insufficient balance": (
+            "Insufficient balance",
+            "الرصيد غير كافٍ",
+        ),
+        "hold funds: insufficient balance": (
+            "Insufficient balance",
+            "الرصيد غير كافٍ",
+        ),
+        "insufficient wallet balance": (
+            "Insufficient wallet balance",
+            "الرصيد غير كافٍ",
+        ),
+        "hold funds: insufficient wallet balance": (
+            "Insufficient wallet balance",
+            "الرصيد غير كافٍ",
+        ),
+        "the biller is disabled": (
+            "Biller service is unavailable",
+            "خدمة مقدم الفاتورة غير متاحة",
+        ),
+        "biller rejected payment": (
+            "Biller rejected payment",
+            "رفض مقدم الفاتورة عملية الدفع",
+        ),
+        "biller refused": (
+            "Biller refused",
+            "رفض مقدم الفاتورة عملية الدفع",
+        ),
+        "invalid account number": (
+            "Invalid account number",
+            "رقم الحساب غير صحيح",
+        ),
+        "invalid customer account number": (
+            "Invalid customer account number",
+            "رقم حساب العميل غير صحيح",
+        ),
+        "daily payment limit exceeded": (
+            "Daily payment limit exceeded",
+            "تم تجاوز الحد اليومي للدفع",
+        ),
+        "رقم حساب العميل غير صحيح": (
+            "Invalid customer account number",
+            "رقم حساب العميل غير صحيح",
+        ),
+        "تم تجاوز الحد اليومي للدفع": (
+            "Daily payment limit exceeded",
+            "تم تجاوز الحد اليومي للدفع",
+        ),
+        "الرصيد غير كافٍ": (
+            "Insufficient funds",
+            "الرصيد غير كافٍ",
+        ),
+    }
+
+    fallback = (
+        "The payment could not be processed",
+        "تعذر إتمام عملية الدفع",
+    )
+
+    messages = safe_reasons.get(normalized, fallback)
+
+    return messages[1] if language == "AR" else messages[0]
+
+
 def _format_payment_message(
     payment_reference: str,
     biller_name: str,
@@ -30,6 +109,7 @@ def payment_success_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a successful payment."""
+
     if _normalize_language(language) == "AR":
         return (
             f"تم دفع مبلغ {amount:.2f} جنيه مصري "
@@ -53,6 +133,11 @@ def payment_failure_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a failed payment."""
+
+    failure_reason = _safe_payment_reason(
+        failure_reason, language
+    )
+
     if _normalize_language(language) == "AR":
         return (
             f"فشل دفع مبلغ {amount:.2f} جنيه مصري إلى {biller_name}. "
@@ -76,6 +161,11 @@ def payment_rejection_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a rejected payment."""
+
+    rejection_reason = _safe_payment_reason(
+        rejection_reason, language
+    )
+
     if _normalize_language(language) == "AR":
         return (
             f"تم رفض دفع مبلغ {amount:.2f} جنيه مصري إلى {biller_name}. "
@@ -98,6 +188,7 @@ def payment_pending_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a pending payment."""
+
     if _normalize_language(language) == "AR":
         return (
             f"عملية دفع مبلغ {amount:.2f} جنيه مصري إلى {biller_name} "
@@ -120,6 +211,7 @@ def payment_refund_message(
     language: str = "EN",
 ) -> str:
     """Generate a customer notification for a refunded payment."""
+
     if _normalize_language(language) == "AR":
         return (
             f"تم رد مبلغ {refunded_amount:.2f} جنيه مصري إلى محفظتك "
