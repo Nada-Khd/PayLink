@@ -1,12 +1,25 @@
+x-database-environment: &database-environment
+  DB_SERVER: db
+  DB_PORT: "1433"
+  DB_NAME: PayLink
+  DB_DRIVER: ODBC Driver 18 for SQL Server
+  DB_TRUSTED_CONNECTION: "no"
+  DB_TRUST_SERVER_CERTIFICATE: "yes"
+  DB_USER: sa
+  DB_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+
 services:
   db:
     image: mcr.microsoft.com/mssql/server:2022-latest
+
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+
     volumes:
       - mssql_data:/var/opt/mssql
+
     healthcheck:
       test:
         - CMD-SHELL
@@ -16,36 +29,53 @@ services:
       retries: 15
       start_period: 30s
 
+    restart: unless-stopped
+
   db-init:
     image: mcr.microsoft.com/mssql/server:2022-latest
+
     environment:
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+
     volumes:
       - ./db:/db:ro
+
     entrypoint: ["/bin/bash", "/db/init.sh"]
+
     depends_on:
       db:
         condition: service_healthy
+
     restart: "no"
 
   api:
     build: .
+
     ports:
-      - "8000:8000"
+      - "127.0.0.1:${PAYLINK_API_PORT:-8000}:8000"
+
     environment:
-      DB_SERVER: db
-      DB_PORT: "1433"
-      DB_NAME: PayLink
-      DB_DRIVER: ODBC Driver 18 for SQL Server
-      DB_TRUSTED_CONNECTION: "no"
-      DB_TRUST_SERVER_CERTIFICATE: "yes"
-      DB_USER: sa
-      DB_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
+      <<: *database-environment
+
     depends_on:
       db:
         condition: service_healthy
+
       db-init:
         condition: service_completed_successfully
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/openapi.json', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+    restart: unless-stopped
 
 volumes:
   mssql_data:
