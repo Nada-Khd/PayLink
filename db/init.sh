@@ -21,10 +21,16 @@ if [ "$table_count" = "0" ]; then
     echo "Initializing PayLink schema..."
 
     "$sqlcmd" -S db -U sa -C -b \
-    -d PayLink -i /db/install.sql
+        -d PayLink -i /db/install.sql
 
 elif [ "$table_count" = "18" ]; then
-    echo "PayLink already contains 18 tables."
+    echo "PayLink contains the original schema."
+
+elif [ "$table_count" = "19" ]; then
+    echo "PayLink contains the notification schema."
+
+elif [ "$table_count" = "20" ]; then
+    echo "PayLink contains the outbox schema."
 
 else
     echo "Unexpected table count: $table_count"
@@ -32,9 +38,211 @@ else
     exit 1
 fi
 
+echo "Applying database migration 001..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/001_add_wallet_topups.sql
+
+echo "Applying database migration 002..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/002_extend_notifications.sql
+
+echo "Applying database migration 003..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/003_create_event_outbox.sql
+
+echo "Applying database migration 004..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/004_extend_reconciliation.sql
+
+echo "Applying database migration 005..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/005_add_payment_resolution.sql
+
+echo "Applying database migration 006..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/006_add_settlement_resolution_source.sql
+
+echo "Verifying database schema..."
+
 "$sqlcmd" -S db -U sa -C -b -d PayLink -Q "
-IF (SELECT COUNT(*) FROM sys.tables) <> 18
-    THROW 50001, 'Schema initialization incomplete.', 1;
+IF OBJECT_ID('dbo.wallet_topups', 'U') IS NULL
+    THROW 50001, 'wallet_topups table is missing.', 1;
+
+IF (SELECT COUNT(*) FROM sys.tables) <> 20
+    THROW 50002, 'Schema initialization incomplete.', 1;
+
+IF COL_LENGTH(
+    'dbo.notifications',
+    'payment_event_id'
+) IS NULL
+    THROW 50003, 'Notification event column is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id = OBJECT_ID('dbo.notifications')
+      AND name = 'UX_notifications_event_user_channel'
+      AND is_unique = 1
+      AND is_disabled = 0
+)
+    THROW 50004, 'Notification unique index is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.foreign_keys
+    WHERE parent_object_id = OBJECT_ID('dbo.notifications')
+      AND name = 'FK_notifications_payment_events'
+      AND is_disabled = 0
+      AND is_not_trusted = 0
+)
+    THROW 50005, 'Notification event foreign key is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.columns
+    WHERE object_id = OBJECT_ID('dbo.notifications')
+      AND name = 'retry_count'
+      AND is_nullable = 1
+)
+    THROW 50006, 'Notification retry count is incompatible.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID('dbo.notifications')
+      AND name = 'CK_notifications_event_payment'
+      AND is_disabled = 0
+      AND is_not_trusted = 0
+)
+    THROW 50007, 'Notification event constraint is missing.', 1;
+
+IF OBJECT_ID('dbo.event_outbox', 'U') IS NULL
+    THROW 50008, 'Event outbox table is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.foreign_keys
+    WHERE parent_object_id = OBJECT_ID('dbo.event_outbox')
+      AND name = 'FK_outbox_payment_events'
+      AND is_disabled = 0
+      AND is_not_trusted = 0
+)
+    THROW 50009, 'Outbox foreign key is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id = OBJECT_ID('dbo.event_outbox')
+      AND name = 'UQ_outbox_event_consumer'
+      AND is_unique = 1
+      AND is_disabled = 0
+)
+    THROW 50010, 'Outbox unique constraint is missing.', 1;
+
+IF (
+    SELECT COUNT(*)
+    FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID('dbo.event_outbox')
+      AND name IN (
+          'CK_outbox_status',
+          'CK_outbox_attempt_count',
+          'CK_outbox_lock',
+          'CK_outbox_processed_at'
+      )
+      AND is_disabled = 0
+      AND is_not_trusted = 0
+) <> 4
+    THROW 50011, 'Outbox check constraints are missing.', 1;
+
+IF (
+    SELECT COUNT(*)
+    FROM sys.indexes
+    WHERE object_id = OBJECT_ID('dbo.event_outbox')
+      AND name IN (
+          'IX_outbox_pending',
+          'IX_outbox_expired_locks'
+      )
+      AND is_disabled = 0
+) <> 2
+    THROW 50012, 'Outbox processing indexes are missing.', 1;
+
+IF OBJECT_ID('dbo.reconciliation_reports', 'U') IS NULL
+    THROW 50013, 'Reconciliation reports table is missing.', 1;
+
+IF OBJECT_ID('dbo.reconciliation_items', 'U') IS NULL
+    THROW 50014, 'Reconciliation items table is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE parent_object_id =
+        OBJECT_ID('dbo.reconciliation_items')
+      AND name = 'CK_reconciliation_items_result'
+      AND definition LIKE '%AMOUNT_MISMATCH%'
+      AND definition LIKE '%STATE_MISMATCH%'
+      AND definition LIKE '%MATCHED%'
+      AND definition LIKE '%MISSING_IN_PAYLINK%'
+      AND definition LIKE '%MISSING_IN_BILLER%'
+      AND is_disabled = 0
+      AND is_not_trusted = 0
+)
+    THROW 50015, 'Reconciliation result constraint is incompatible.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id =
+        OBJECT_ID('dbo.reconciliation_reports')
+      AND name = 'UQ_report_biller_date'
+      AND is_unique = 1
+      AND is_disabled = 0
+)
+    THROW 50016, 'Reconciliation report unique constraint is missing.', 1;
+
+IF (
+    SELECT COUNT(*)
+    FROM sys.columns
+    WHERE object_id = OBJECT_ID('dbo.payments')
+      AND name IN (
+          'confirmed_biller_result',
+          'biller_result_confirmed_at',
+          'biller_result_source'
+      )
+      AND is_nullable = 1
+) <> 3
+    THROW 50017, 'Payment resolution columns are missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE parent_object_id = OBJECT_ID('dbo.payments')
+      AND name = 'CK_payments_confirmed_biller_result'
+      AND definition LIKE '%SETTLEMENT%'
+      AND is_disabled = 0
+      AND is_not_trusted = 0
+)
+    THROW 50018, 'Payment resolution constraint is incompatible.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id = OBJECT_ID('dbo.payments')
+      AND name = 'IX_payments_resolution'
+      AND is_disabled = 0
+)
+    THROW 50019, 'Payment resolution index is missing.', 1;
 "
 
 echo "PayLink database is ready."
