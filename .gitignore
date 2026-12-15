@@ -1,7 +1,65 @@
+# Python virtual environments
 .venv/
+venv/
+
+# Python generated files
 __pycache__/
 *.pyc
+*.pyo
+
+# Testing and linting caches
 .pytest_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# IDE configuration
+.vscode/
+.idea/
+
+# Logs
+*.log
+
+# Temporary integration results
+/*_results.txt
+/*_source.txt
+/*_sources.txt
+
+# Temporary integration scripts
+/smoke_*.py
+/smoke_*.p
+/update_durable_payment_flow.py
+/update_query_scheduling.py
+
+# Temporary Docker backup
+/compose.original.yaml
+
+# Synthetic settlement data
+/settlements/*
+!/settlements/.gitkeep
+/settlement-test-backup/
+/settlements-final-test/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+# Backup and temporary files
+*.bak
+*.tmp
+
+# Local coverage testing artifacts
+/coverage-backup/
+/settlements-coverage-test/
+/coverage_results.txt
+
+/settlements-ci-local/
+
+/settlements-deployment/
+
+/ci-artifacts/

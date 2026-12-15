@@ -1,8 +1,12 @@
-from fastapi import FastAPI
 
-from app.database import get_connection
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.database import engine
 
 app = FastAPI()
+
 
 @app.get("/")
 def home():
@@ -16,13 +20,20 @@ def health():
 
 @app.get("/db-health")
 def database_health():
-    with get_connection() as connection, connection.cursor() as cursor:
-        cursor.execute("SELECT 1")
-        result = cursor.fetchone()
+    try:
+        with engine.connect() as connection:
+            result = connection.execute(text("SELECT 1"))
 
-    return {"database": "connected"}
+            if result.scalar() == 1:
+                return {"database": "connected"}
 
-    if result == (1,):
-        return {"database": "connected"}
+    except SQLAlchemyError as exc:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection failed",
+        ) from exc
 
-    return {"database": "unexpected response"}
+    raise HTTPException(
+        status_code=503,
+        detail="Unexpected database response",
+    )
