@@ -77,5 +77,28 @@ services:
 
     restart: unless-stopped
 
+  notifications-worker:
+    build: .
+
+    command:
+      - python
+      - -m
+      - app.notifications.worker
+
+    environment:
+      <<: *database-environment
+      PAYLINK_SMS_MODE: ${PAYLINK_SMS_MODE:-success}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+      db-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+    stop_grace_period: 60s
+
 volumes:
   mssql_data:
