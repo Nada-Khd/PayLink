@@ -1,11 +1,13 @@
-
 from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.database import engine
+from app.reconciliation.router import create_reconciliation_router
 
 app = FastAPI()
+
+app.include_router(create_reconciliation_router())
 
 
 @app.get("/")
