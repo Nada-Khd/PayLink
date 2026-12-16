@@ -32,6 +32,9 @@ elif [ "$table_count" = "19" ]; then
 elif [ "$table_count" = "20" ]; then
     echo "PayLink contains the outbox schema."
 
+elif [ "$table_count" = "21" ]; then
+    echo "PayLink contains the integrated schema."
+
 else
     echo "Unexpected table count: $table_count"
     echo "Manual database inspection required."
@@ -74,13 +77,47 @@ echo "Applying database migration 006..."
     -d PayLink \
     -i /db/migrations/006_add_settlement_resolution_source.sql
 
+echo "Applying database migration 007..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/007_create_fraud_settings.sql
+
+echo "Applying database migration 008..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/008_payment_catalog_audit.sql
+
+echo "Applying database migration 009..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/009_wallet_settlement.sql
+
+echo "Applying database migration 010..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/010_seed_fee_rules.sql
+
+echo "Applying database migration 011..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/011_seed_biller_catalog.sql
+
+echo "Applying database migration 012..."
+
+"$sqlcmd" -S db -U sa -C -b -d PayLink -i /db/migrations/012_seed_topup_amount.sql
+
 echo "Verifying database schema..."
 
 "$sqlcmd" -S db -U sa -C -b -d PayLink -Q "
 IF OBJECT_ID('dbo.wallet_topups', 'U') IS NULL
     THROW 50001, 'wallet_topups table is missing.', 1;
 
-IF (SELECT COUNT(*) FROM sys.tables) <> 20
+IF (SELECT COUNT(*) FROM sys.tables) <> 21
     THROW 50002, 'Schema initialization incomplete.', 1;
 
 IF COL_LENGTH(
@@ -243,6 +280,51 @@ IF NOT EXISTS (
       AND is_disabled = 0
 )
     THROW 50019, 'Payment resolution index is missing.', 1;
+
+IF OBJECT_ID('dbo.fraud_settings', 'U') IS NULL
+    THROW 50020, 'Fraud settings table is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1 FROM dbo.fraud_settings
+)
+    THROW 50021, 'Fraud settings are missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1 FROM dbo.wallets
+    WHERE wallet_type = 'PAYLINK_REVENUE'
+      AND owner_user_id IS NULL
+)
+    THROW 50022, 'Revenue wallet is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1 FROM dbo.wallets
+    WHERE wallet_type = 'BILLER_PAYABLE'
+      AND owner_user_id IS NULL
+)
+    THROW 50023, 'Biller payable wallet is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.triggers
+    WHERE name = 'trg_ledger_entries_audit'
+      AND parent_id = OBJECT_ID('dbo.ledger_entries')
+      AND is_disabled = 0
+)
+    THROW 50024, 'Ledger audit trigger is missing.', 1;
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.indexes
+    WHERE object_id = OBJECT_ID('dbo.ledger_entries')
+      AND name = 'UX_ledger_payment_settlement'
+      AND is_unique = 1
+      AND is_disabled = 0
+)
+    THROW 50025, 'Settlement unique index is missing.', 1;
+
+IF (SELECT COUNT(DISTINCT name) FROM dbo.fee_rules
+    WHERE name IN ('ELECTRICITY', 'WATER', 'MOBILE', 'INTERNET')) <> 4
+    THROW 50026, 'Default fee rules are missing.', 1;
 "
 
 echo "PayLink database is ready."

@@ -1,8 +1,7 @@
-
 import os
 
 from dotenv import load_dotenv
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.engine import URL
 
 load_dotenv()
@@ -40,3 +39,26 @@ else:
     )
 
 engine = create_engine(database_url)
+
+
+@event.listens_for(engine, "connect")
+def configure_sql_server_connection(
+    dbapi_connection,
+    connection_record,
+):
+    """Configure SQL Server sessions for indexed tables."""
+
+    cursor = dbapi_connection.cursor()
+
+    try:
+        cursor.execute("""
+            SET QUOTED_IDENTIFIER ON;
+            SET ANSI_NULLS ON;
+            SET ANSI_PADDING ON;
+            SET ANSI_WARNINGS ON;
+            SET CONCAT_NULL_YIELDS_NULL ON;
+            SET ARITHABORT ON;
+            SET NUMERIC_ROUNDABORT OFF;
+        """)
+    finally:
+        cursor.close()
