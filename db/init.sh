@@ -95,6 +95,22 @@ echo "Applying database migration 009..."
     -d PayLink \
     -i /db/migrations/009_wallet_settlement.sql
 
+echo "Applying database migration 010..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/010_seed_fee_rules.sql
+
+echo "Applying database migration 011..."
+
+"$sqlcmd" -S db -U sa -C -b \
+    -d PayLink \
+    -i /db/migrations/011_seed_biller_catalog.sql
+
+echo "Applying database migration 012..."
+
+"$sqlcmd" -S db -U sa -C -b -d PayLink -i /db/migrations/012_seed_topup_amount.sql
+
 echo "Verifying database schema..."
 
 "$sqlcmd" -S db -U sa -C -b -d PayLink -Q "
@@ -305,6 +321,10 @@ IF NOT EXISTS (
       AND is_disabled = 0
 )
     THROW 50025, 'Settlement unique index is missing.', 1;
+
+IF (SELECT COUNT(DISTINCT name) FROM dbo.fee_rules
+    WHERE name IN ('ELECTRICITY', 'WATER', 'MOBILE', 'INTERNET')) <> 4
+    THROW 50026, 'Default fee rules are missing.', 1;
 "
 
 echo "PayLink database is ready."
