@@ -16,6 +16,7 @@ jobs:
       COMPOSE_PROJECT_NAME: paylink-ci
       MSSQL_SA_PASSWORD: "PayLink_CI_Test_2026!"
       PAYLINK_API_PORT: "8000"
+      PAYLINK_JWT_SECRET: "ci-only-jwt-secret-not-for-deployment-2026"
 
     steps:
       - name: Checkout repository

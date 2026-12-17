@@ -3,9 +3,16 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.accounts_api import auth_router, wallet_router
+from app.admin_api import admin_router
 from app.database import engine
+from app.staff_auth import router as staff_router
 
 app = FastAPI()
+app.include_router(auth_router)
+app.include_router(wallet_router)
+app.include_router(admin_router)
+app.include_router(staff_router)
 
 
 @app.get("/")
