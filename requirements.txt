@@ -26,3 +26,5 @@ typing-inspection==0.4.5
 typing_extensions==4.16.0
 tzdata==2026.6
 uvicorn==0.54.0
+bcrypt==5.1.0
+PyJWT==2.15.0
