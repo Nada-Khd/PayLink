@@ -5,6 +5,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.accounts_api import auth_router, wallet_router
 from app.admin_api import admin_router
+from app.billers.inquiry_api import router as inquiry_router
 from app.database import engine
 from app.staff_auth import router as staff_router
 
@@ -13,7 +14,7 @@ app.include_router(auth_router)
 app.include_router(wallet_router)
 app.include_router(admin_router)
 app.include_router(staff_router)
-
+app.include_router(inquiry_router)
 
 @app.get("/")
 def home():
