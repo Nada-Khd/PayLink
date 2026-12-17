@@ -56,6 +56,7 @@ services:
 
     environment:
       <<: *database-environment
+      PAYLINK_JWT_SECRET: ${PAYLINK_JWT_SECRET:?Set PAYLINK_JWT_SECRET in .env}
 
     depends_on:
       db:
