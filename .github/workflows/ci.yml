@@ -75,9 +75,9 @@ jobs:
 
       - name: Generate coverage reports
         run: |
-          docker compose exec -T api python -m coverage html
-          docker compose exec -T api python -m coverage xml
-          docker compose exec -T api python -m coverage report --fail-under=0
+          docker compose exec -T api python -m coverage html --fail-under=0
+          docker compose exec -T api python -m coverage xml --fail-under=0
+          docker compose exec -T api python -m coverage report --fail-under=70
 
       - name: Collect test evidence
         if: always()
