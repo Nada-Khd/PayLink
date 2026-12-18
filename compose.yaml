@@ -1,3 +1,4 @@
+
 x-database-environment: &database-environment
   DB_SERVER: db
   DB_PORT: "1433"
@@ -89,6 +90,33 @@ services:
     environment:
       <<: *database-environment
       PAYLINK_SMS_MODE: ${PAYLINK_SMS_MODE:-success}
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+      db-init:
+        condition: service_completed_successfully
+
+    restart: unless-stopped
+
+    stop_grace_period: 60s
+
+  reconciliation-worker:
+    build: .
+
+    command:
+      - python
+      - -m
+      - app.reconciliation.worker
+
+    environment:
+      <<: *database-environment
+      PAYLINK_SETTLEMENT_DIRECTORY: /settlements
+      PAYLINK_RECONCILIATION_POLL_SECONDS: ${PAYLINK_RECONCILIATION_POLL_SECONDS:-60}
+
+    volumes:
+      - ${PAYLINK_SETTLEMENT_HOST_DIRECTORY:-./settlements}:/settlements:ro
 
     depends_on:
       db:

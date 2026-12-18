@@ -5,7 +5,9 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from app.accounts_api import auth_router, wallet_router
 from app.admin_api import admin_router
+from app.auth import get_current_admin
 from app.database import engine
+from app.reconciliation.router import create_reconciliation_router
 from app.staff_auth import router as staff_router
 
 app = FastAPI()
@@ -13,6 +15,10 @@ app.include_router(auth_router)
 app.include_router(wallet_router)
 app.include_router(admin_router)
 app.include_router(staff_router)
+
+app.include_router(
+    create_reconciliation_router(authorize=get_current_admin)
+)
 
 
 @app.get("/")
