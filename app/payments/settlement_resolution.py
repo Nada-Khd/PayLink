@@ -1,5 +1,12 @@
 from decimal import Decimal
 
+from app.payments import (
+    payment_repository,
+    resolution_repository,
+    unknown_resolution,
+)
+from app.payments.payment_state import UNKNOWN
+
 
 def resolve_from_settlement(
     payment_id: int,
@@ -18,14 +25,6 @@ def resolve_from_settlement(
 
     if not amount.is_finite() or amount <= 0:
         raise ValueError("Invalid settlement amount.")
-
-    from app.payments.payment_state import UNKNOWN
-
-    from app.payments import (
-        payment_repository,
-        resolution_repository,
-        unknown_resolution,
-    )
 
     with payment_repository.payment_processing_lock(payment_id):
         payment = payment_repository.get_payment_context(payment_id)

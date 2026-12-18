@@ -1,5 +1,4 @@
-
-x-database-environment: &database-environment
+﻿x-database-environment: &database-environment
   DB_SERVER: db
   DB_PORT: "1433"
   DB_NAME: PayLink
@@ -9,7 +8,26 @@ x-database-environment: &database-environment
   DB_USER: sa
   DB_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
 
+x-payment-environment: &payment-environment
+  <<: *database-environment
+  ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:-electroco-test-secret}
+  TOPUPNET_CALLBACK_URL: http://api:8000/callbacks/topupnet
+  TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:?Set TOPUPNET_CALLBACK_SECRET in .env}
+  PAYLINK_NOTIFICATIONS_ENABLED: "true"
+
+x-http-healthcheck: &http-healthcheck
+  test:
+    - CMD
+    - python
+    - -c
+    - "import urllib.request; urllib.request.urlopen('http://localhost:8000/openapi.json', timeout=3)"
+  interval: 10s
+  timeout: 5s
+  retries: 10
+  start_period: 15s
+
 services:
+
   db:
     image: mcr.microsoft.com/mssql/server:2022-latest
 
@@ -49,6 +67,58 @@ services:
 
     restart: "no"
 
+  electroco:
+    build: .
+
+    command:
+      - uvicorn
+      - app.testing.electroco_server:app
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+
+    environment:
+      ELECTROCO_SIGNING_SECRET: ${ELECTROCO_SIGNING_SECRET:-electroco-test-secret}
+
+    healthcheck: *http-healthcheck
+
+    restart: unless-stopped
+
+  aquaco:
+    build: .
+
+    command:
+      - uvicorn
+      - app.testing.aquaco_server:app
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+
+    healthcheck: *http-healthcheck
+
+    restart: unless-stopped
+
+  topupnet:
+    build: .
+
+    command:
+      - uvicorn
+      - app.testing.topupnet_server:app
+      - --host
+      - "0.0.0.0"
+      - --port
+      - "8000"
+
+    environment:
+      TOPUPNET_DUPLICATE_CALLBACK: ${TOPUPNET_DUPLICATE_CALLBACK:-no}
+      TOPUPNET_CALLBACK_SECRET: ${TOPUPNET_CALLBACK_SECRET:?Set TOPUPNET_CALLBACK_SECRET in .env}
+
+    healthcheck: *http-healthcheck
+
+    restart: unless-stopped
+
   api:
     build: .
 
@@ -56,8 +126,9 @@ services:
       - "127.0.0.1:${PAYLINK_API_PORT:-8000}:8000"
 
     environment:
-      <<: *database-environment
+      <<: *payment-environment
       PAYLINK_JWT_SECRET: ${PAYLINK_JWT_SECRET:?Set PAYLINK_JWT_SECRET in .env}
+      PAYLINK_SMS_MODE: ${PAYLINK_SMS_MODE:-success}
 
     depends_on:
       db:
@@ -66,16 +137,16 @@ services:
       db-init:
         condition: service_completed_successfully
 
-    healthcheck:
-      test:
-        - CMD
-        - python
-        - -c
-        - "import urllib.request; urllib.request.urlopen('http://localhost:8000/openapi.json', timeout=3)"
-      interval: 10s
-      timeout: 5s
-      retries: 10
-      start_period: 15s
+      electroco:
+        condition: service_healthy
+
+      aquaco:
+        condition: service_healthy
+
+      topupnet:
+        condition: service_healthy
+
+    healthcheck: *http-healthcheck
 
     restart: unless-stopped
 
@@ -102,6 +173,40 @@ services:
 
     stop_grace_period: 60s
 
+  resolution-worker:
+    build: .
+
+    command:
+      - python
+      - -m
+      - app.payments.resolution_worker
+
+    environment:
+      <<: *payment-environment
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+      db-init:
+        condition: service_completed_successfully
+
+      api:
+        condition: service_healthy
+
+      electroco:
+        condition: service_healthy
+
+      aquaco:
+        condition: service_healthy
+
+      topupnet:
+        condition: service_healthy
+
+    restart: unless-stopped
+
+    stop_grace_period: 60s
+
   reconciliation-worker:
     build: .
 
@@ -113,7 +218,7 @@ services:
     environment:
       <<: *database-environment
       PAYLINK_SETTLEMENT_DIRECTORY: /settlements
-      PAYLINK_RECONCILIATION_POLL_SECONDS: ${PAYLINK_RECONCILIATION_POLL_SECONDS:-60}
+      PAYLINK_RECONCILIATION_POLL_INTERVAL: ${PAYLINK_RECONCILIATION_POLL_INTERVAL:-60}
 
     volumes:
       - ${PAYLINK_SETTLEMENT_HOST_DIRECTORY:-./settlements}:/settlements:ro
