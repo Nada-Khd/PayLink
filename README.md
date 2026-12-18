@@ -168,7 +168,9 @@ The deployment job is conditional on a successful push to `main` and the reposit
 
 It requires a configured self-hosted Windows runner and deployment secrets.
 
-Local deployment and application-image rollback were tested successfully. GitHub-triggered deployment has not yet been independently verified end to end.
+Local deployment and application-image rollback were tested successfully. End-to-end GitHub Actions workflow execution was successfully verified on `main` using commit `459aabc834e02d262fe8c5f0c2ede05c338e1ae1`.
+
+GitHub Actions run: https://github.com/Nada-Khd/PayLink/actions/runs/50330669700
 
 ## Security and Financial Consistency
 
