@@ -1,0 +1,12 @@
+services:
+  api:
+    image: paylink-release:${PAYLINK_IMAGE_TAG:?Set PAYLINK_IMAGE_TAG}
+
+  notifications-worker:
+    image: paylink-release:${PAYLINK_IMAGE_TAG:?Set PAYLINK_IMAGE_TAG}
+
+  resolution-worker:
+    image: paylink-release:${PAYLINK_IMAGE_TAG:?Set PAYLINK_IMAGE_TAG}
+
+  reconciliation-worker:
+    image: paylink-release:${PAYLINK_IMAGE_TAG:?Set PAYLINK_IMAGE_TAG}
