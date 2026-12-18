@@ -118,6 +118,22 @@ Hosted CI checks passed during integration.
 
 Local deployment and simulated-failure rollback were demonstrated.
 
-Successful deployment triggered directly by GitHub Actions has
+### Successful GitHub Actions Deployment
 
-not yet been independently verified end to end.
+An end-to-end GitHub Actions workflow run on `main` completed successfully.
+
+Verified run details:
+
+- Workflow: PayLink CI/CD
+- Trigger: Push to `main`
+- Commit: `459aabc834e02d262fe8c5f0c2ede05c338e1ae1`
+- GitHub Actions run ID: `50330669700`
+- Overall workflow status: Success
+- Duration: 3 minutes and 7 seconds
+- CI artifact: `paylink-ci-results`
+
+GitHub Actions run:
+
+https://github.com/Nada-Khd/PayLink/actions/runs/50330669700
+
+Two Node.js 20 deprecation warnings were reported for GitHub Actions dependencies. They did not cause the workflow to fail.
