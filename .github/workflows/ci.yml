@@ -155,11 +155,24 @@ jobs:
           }
 
       - name: Deploy PayLink
-        shell: powershell
+        shell: powershell -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File {0}
         run: |
-          powershell.exe -NoProfile -ExecutionPolicy Bypass `
-              -File scripts/deploy.ps1 `
-              -Version $env:GITHUB_SHA
+          $ErrorActionPreference = "Stop"
+
+          Set-Location -LiteralPath $env:GITHUB_WORKSPACE
+
+          Write-Host "Deployment workspace: $env:GITHUB_WORKSPACE"
+          Write-Host "Deployment version: $env:GITHUB_SHA"
+
+          $scriptPath = Join-Path $env:GITHUB_WORKSPACE "scripts\deploy.ps1"
+
+          if (-not (Test-Path -LiteralPath $scriptPath -PathType Leaf)) {
+              throw "Deployment script was not found."
+          }
+
+          Write-Host "Invoking deployment script directly..."
+
+          & $scriptPath -Version $env:GITHUB_SHA
 
           exit $LASTEXITCODE
 
