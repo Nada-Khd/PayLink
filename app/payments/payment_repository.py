@@ -6,10 +6,10 @@ from decimal import Decimal
 from uuid import uuid4
 
 from app.events.outbox_repository import enqueue_event
-from app.fraud.chain import check_payment_fraud
 from sqlalchemy import text
 
 from app.database import engine
+from app.fraud.chain import check_payment_fraud
 from app.payments.payment_state import (
     INITIATED,
     UNKNOWN,

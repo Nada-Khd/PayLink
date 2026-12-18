@@ -2,9 +2,9 @@
 from decimal import Decimal
 from unittest.mock import patch
 
-from app.auth import create_access_token, get_current_customer
 from fastapi.testclient import TestClient
 
+from app.auth import create_access_token, get_current_customer
 from app.main import app
 
 client = TestClient(app)

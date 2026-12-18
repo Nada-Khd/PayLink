@@ -2,12 +2,12 @@ import logging
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
-from app.fees import calculate_agent_commission
 from sqlalchemy import text
 from sqlalchemy.exc import IntegrityError
 
 from app import wallet as wallet_module
 from app.database import engine
+from app.fees import calculate_agent_commission
 from app.payments import payment_flow, payment_repository
 from app.payments.duplicate_checks import (
     check_duplicate_payment,

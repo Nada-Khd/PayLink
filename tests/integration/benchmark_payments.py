@@ -10,11 +10,11 @@ from pathlib import Path
 from uuid import uuid4
 
 import httpx
-from app.auth import create_access_token
-from app.wallet import top_up_wallet
 from sqlalchemy import text
 
+from app.auth import create_access_token
 from app.database import engine
+from app.wallet import top_up_wallet
 
 
 def unique_key():

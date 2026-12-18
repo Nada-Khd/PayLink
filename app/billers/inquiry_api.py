@@ -1,10 +1,10 @@
 from typing import Annotated
 
-from app.accounts_api import serialize_data
-from app.auth import get_current_customer
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from app.accounts_api import serialize_data
+from app.auth import get_current_customer
 from app.billers.inquiry_service import run_inquiry
 from app.payments.inquiry_service import create_bill_inquiry
 

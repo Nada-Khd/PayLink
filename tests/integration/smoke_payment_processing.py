@@ -4,11 +4,11 @@ import traceback
 from decimal import Decimal
 from uuid import uuid4
 
-from app.wallet import get_wallet_balance, top_up_wallet
 from sqlalchemy import text
 
 from app.database import engine
 from app.payments.payment_service import create_payment, pay_inquiry
+from app.wallet import get_wallet_balance, top_up_wallet
 
 passed = []
 failed = []

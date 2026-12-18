@@ -1,10 +1,9 @@
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 
-from app.fees import calculate_fee
-
 from app.billers import biller_repository
 from app.billers.factory import create_biller_adapter
+from app.fees import calculate_fee
 from app.payments.inquiry_repository import (
     create_inquiry,
     get_inquiry_by_id,
