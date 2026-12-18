@@ -1,0 +1,11 @@
+[run]
+source = app
+relative_files = False
+omit =
+    */app/testing/*
+
+[report]
+include_namespace_packages = True
+show_missing = True
+fail_under = 70
+precision = 2

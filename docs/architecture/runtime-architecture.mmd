@@ -1,0 +1,65 @@
+
+flowchart TB
+    Client["Customers / Agents / Admins"]
+    CSV["Settlement CSV files"]
+
+    subgraph PayLink["PayLink Docker Compose"]
+        subgraph API["FastAPI Modular Monolith"]
+            Routers["REST API Routers"]
+            Accounts["Accounts and Wallet"]
+            Catalog["Biller Catalog"]
+            Payments["Payment Processing"]
+            Fees["Fees and Commissions"]
+            Fraud["Fraud Checks"]
+            Integration["Biller Integration"]
+            Repositories["Data Access / Repositories"]
+
+            Routers --> Accounts
+            Routers --> Catalog
+            Routers --> Payments
+            Payments --> Accounts
+            Payments --> Fees
+            Payments --> Fraud
+            Payments --> Integration
+            Accounts --> Repositories
+            Catalog --> Repositories
+            Payments --> Repositories
+        end
+
+        DB[("SQL Server 2022")]
+        Init["Database Initialization"]
+        NW["Notifications Worker"]
+        RW["Resolution Worker"]
+        CW["Reconciliation Worker"]
+
+        subgraph Billers["Mock Billers"]
+            EC["ElectroCo REST v2"]
+            AC["AquaCo SOAP"]
+            TN["TopUpNet Async REST"]
+        end
+
+        Repositories --> DB
+        Init --> DB
+        Integration --> EC
+        Integration --> AC
+        Integration --> TN
+        TN -->|"Authenticated callback"| Routers
+        DB -->|"Durable outbox tasks"| NW
+        NW -->|"Delivery results"| DB
+        RW <-->|"Pending and unknown payments"| DB
+        RW -->|"Status queries"| Billers
+        CW <-->|"Reports and discrepancies"| DB
+    end
+
+    Client -->|"HTTP / JWT"| Routers
+    CSV -->|"Read-only mount"| CW
+    NW --> SMS["Mock SMS Provider"]
+    NW --> Push["Mock Push Provider"]
+
+    classDef service fill:#eaf1f8,stroke:#204d70,color:#173650
+    classDef database fill:#dbeafe,stroke:#204d70,color:#173650
+    classDef external fill:#f3f4f6,stroke:#64748b,color:#334155
+
+    class Routers,Accounts,Catalog,Payments,Fees,Fraud,Integration,Repositories,Init,NW,RW,CW service
+    class DB database
+    class Client,CSV,EC,AC,TN,SMS,Push external

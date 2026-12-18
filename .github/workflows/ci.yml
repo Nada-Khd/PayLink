@@ -1,12 +1,23 @@
-name: PayLink CI
+name: PayLink CI/CD
 
 on:
   push:
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   backend-checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      COMPOSE_PROJECT_NAME: paylink-ci
+      MSSQL_SA_PASSWORD: "PayLink_CI_Test_2026!"
+      PAYLINK_API_PORT: "8000"
+      PAYLINK_JWT_SECRET: "ci-only-jwt-secret-not-for-deployment-2026"
+      TOPUPNET_CALLBACK_SECRET: "ci-only-callback-secret-not-for-deployment-2026"
 
     steps:
       - name: Checkout repository
@@ -17,11 +28,14 @@ jobs:
         with:
           python-version: '3.13'
 
-      - name: Install dependencies
+      - name: Install system dependencies
         run: |
-          python -m pip install --upgrade pip
-          python -m pip install -r requirements.txt
-          python -m pip install ruff
+          sudo apt-get update
+          sudo apt-get install -y unixodbc
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install -r requirements-dev.txt
 
       - name: Lint Python code
         run: python -m ruff check app tests
@@ -29,5 +43,141 @@ jobs:
       - name: Check Python compilation
         run: python -m compileall -q app tests
 
+      - name: Validate configuration
+        run: |
+          bash -n scripts/run-ci-tests.sh
+          docker compose config --quiet
+
+      - name: Start test infrastructure
+        run: |
+          docker compose up -d --build --wait \
+            --wait-timeout 300 --no-deps \
+            db electroco aquaco topupnet
+
+      - name: Initialize database
+        run: |
+          docker compose run --rm --no-deps db-init
+
+      - name: Start API
+        run: |
+          docker compose up -d --build --wait \
+            --wait-timeout 300 --no-deps api
+
+      - name: Verify API health
+        run: |
+          curl --fail http://127.0.0.1:8000/health
+          curl --fail http://127.0.0.1:8000/db-health
+
+      - name: Prepare tests
+        run: |
+          docker compose cp tests api:/app/tests
+          docker compose cp .coveragerc api:/app/.coveragerc
+          docker compose cp requirements-dev.txt api:/app/requirements-dev.txt
+          docker compose cp scripts/run-ci-tests.sh api:/tmp/run-ci-tests.sh
+          docker compose exec -T api python -m pip install -r requirements-dev.txt
+
       - name: Run automated tests
-        run: python -m pytest
+        run: |
+          mkdir -p ci-artifacts
+          set -o pipefail
+          docker compose exec -T api bash /tmp/run-ci-tests.sh | tee ci-artifacts/test-results.txt
+
+      - name: Collect test evidence
+        if: always()
+        run: |
+          mkdir -p ci-artifacts
+          docker compose cp api:/app/htmlcov ci-artifacts/htmlcov || true
+          docker compose cp api:/app/coverage.xml ci-artifacts/coverage.xml || true
+          docker compose cp api:/app/junit.xml ci-artifacts/junit.xml || true
+          docker compose logs --no-color > ci-artifacts/docker.log
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: paylink-ci-results
+          path: ci-artifacts/
+          retention-days: 14
+
+      - name: Clean up CI environment
+        if: always()
+        run: docker compose down -v
+
+  deploy:
+    needs: backend-checks
+
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      vars.PAYLINK_CD_ENABLED == 'true'
+
+    runs-on: [self-hosted, Windows, paylink-deploy]
+
+    timeout-minutes: 30
+
+    environment: local-deployment
+
+    concurrency:
+      group: paylink-local-deployment
+      cancel-in-progress: false
+
+    env:
+      MSSQL_SA_PASSWORD: ${{ secrets.MSSQL_SA_PASSWORD }}
+      PAYLINK_JWT_SECRET: ${{ secrets.PAYLINK_JWT_SECRET }}
+      TOPUPNET_CALLBACK_SECRET: ${{ secrets.TOPUPNET_CALLBACK_SECRET }}
+      PAYLINK_SETTLEMENT_HOST_DIRECTORY: ${{ vars.PAYLINK_SETTLEMENT_DIRECTORY }}
+
+    steps:
+      - name: Checkout approved release
+        uses: actions/checkout@v4
+
+      - name: Validate deployment environment
+        shell: powershell
+        run: |
+          if (-not $env:MSSQL_SA_PASSWORD) {
+              throw "Database password is not configured."
+          }
+
+          if (-not $env:PAYLINK_SETTLEMENT_HOST_DIRECTORY) {
+              throw "Settlement directory is not configured."
+          }
+
+          foreach ($name in @("PAYLINK_JWT_SECRET", "TOPUPNET_CALLBACK_SECRET")) {
+              if (-not [Environment]::GetEnvironmentVariable($name)) {
+                  throw "Missing deployment secret: $name"
+              }
+          }
+
+          docker info
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Docker is unavailable."
+          }
+
+      - name: Deploy PayLink
+        shell: powershell
+        run: |
+          powershell.exe -NoProfile -ExecutionPolicy Bypass `
+              -File scripts/deploy.ps1 `
+              -Version $env:GITHUB_SHA
+
+          exit $LASTEXITCODE
+
+      - name: Verify deployed API
+        shell: powershell
+        run: |
+          $health = Invoke-RestMethod `
+              http://127.0.0.1:8006/health
+
+          $database = Invoke-RestMethod `
+              http://127.0.0.1:8006/db-health
+
+          if ($health.status -ne "healthy") {
+              throw "API health verification failed."
+          }
+
+          if ($database.database -ne "connected") {
+              throw "Database health verification failed."
+          }
+
+          Write-Host "Deployment verified successfully."

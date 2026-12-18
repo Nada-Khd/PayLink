@@ -1,178 +1,200 @@
 # PayLink
 
-PayLink is a bill-payment and digital wallet backend system designed to support payments for services such as electricity, water, mobile top-ups, and internet bills.
+PayLink is a digital wallet and bill-payment backend developed for the Software Design and Architecture year-work project.
 
-This project is being developed using Python and FastAPI.
+## Team
 
-## Project Status
+| Student | ID | Main responsibilities |
+|---|---|---|
+| Jumana Hany Mohamed | 20246039 | Accounts, Wallet, Fees, Fraud Checks |
+| Nada AbdelHaliem | 20246114 | Biller Catalog, Biller Integration, Payment Processing |
+| Nada Khaled Badri | 20246113 | Notifications, Reconciliation, Architecture Evolution, DevOps and CI/CD |
 
-The project is currently in Phase 1: DevOps Foundation.
+## Features
 
-The existing implementation includes a basic FastAPI application, a health-check endpoint, and an automated test.
+- Customer registration, authentication and wallet management.
+- Wallet top-ups, fund reservation, capture and release.
+- Configurable billers, services, fees and fraud rules.
+- Bill inquiries and idempotent payment processing.
+- ElectroCo REST v2 integration with signed requests and piaster conversion.
+- AquaCo SOAP-style XML integration.
+- TopUpNet asynchronous payments with authenticated callbacks.
+- Durable SMS and push notifications.
+- Unknown payment resolution and stale payment recovery.
+- Settlement reconciliation and discrepancy reporting.
+- Automated testing, CI/CD, local deployment and application rollback.
 
-Docker, database integration, and CI configuration are planned as part of the remaining Phase 1 work.
+## Technology Stack
 
-## Technologies
-
-- Python
+- Python 3.13
 - FastAPI
-- Uvicorn
-- Pytest
-- HTTPX
-- Git and GitHub
+- SQLAlchemy and pyodbc
+- Microsoft SQL Server 2022
+- Docker and Docker Compose
+- Pytest, Coverage.py and Ruff
+- GitHub Actions
+- PowerShell deployment automation
 
-## Project Structure
+## Architecture
+
+PayLink uses a layered modular monolith with API, domain and repository layers.
+
+The architecture evolved to include three independent worker processes:
+
+- Notifications worker: processes durable transactional outbox events.
+- Resolution worker: re-queries unknown payments and recovers stale payments.
+- Reconciliation worker: processes settlement CSV files and persists reports.
+
+The application uses a shared SQL Server database to maintain transactional consistency for financial operations.
+
+## Design Patterns
+
+| Pattern | Application |
+|---|---|
+| Adapter | Normalize different biller protocols |
+| Factory | Discover and instantiate biller adapters |
+| Strategy | Calculate configurable service fees |
+| Chain of Responsibility | Execute fraud checks |
+| Observer | Dispatch payment events to notification observers |
+| Command | Encapsulate notification delivery and retry operations |
+
+Payment state transitions are controlled by a transition table and validation guard.
+
+## Quick Start
+
+Prerequisites:
+
+- Git
+- Docker Desktop with Linux containers
+- Docker Compose v2
+
+From a fresh repository checkout, run:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Edit `.env` and replace the placeholder values for:
+
+- MSSQL_SA_PASSWORD
+- PAYLINK_JWT_SECRET
+- TOPUPNET_CALLBACK_SECRET
+
+Use a strong SQL Server password and separate secrets.
+
+Then start the application:
+
+```powershell
+docker compose up -d --build
+```
+
+The database initialization service applies the schema and migrations automatically.
+
+See [DOCKER.md](DOCKER.md) for detailed instructions, testing, configuration and deployment precautions.
+
+## Access the Application
+
+With the default API port:
+
+| Resource | URL |
+|---|---|
+| API | http://127.0.0.1:8000 |
+| Swagger UI | http://127.0.0.1:8000/docs |
+| OpenAPI specification | http://127.0.0.1:8000/openapi.json |
+| API health | http://127.0.0.1:8000/health |
+| Database health | http://127.0.0.1:8000/db-health |
+
+## Repository Structure
 
 ```text
-PayLink/
-├── app/
-│   └── main.py
-├── tests/
-│   └── test_health.py
-├── .gitignore
-├── requirements.txt
-└── README.md
+app/
+  audit/
+  billers/
+  events/
+  fraud/
+  notifications/
+  payments/
+  reconciliation/
+  static/
+  testing/
+db/
+  migrations/
+scripts/
+tests/
+  integration/
+.github/
+  workflows/
+compose.yaml
+compose.deploy.yaml
+Dockerfile
+requirements.txt
+requirements-dev.txt
+.env.example
 ```
 
-## Local Setup
+Accounts, wallet management, authentication and fee calculation are implemented in the corresponding Python modules under `app/`.
 
-### 1. Clone the repository
+## Testing and Quality
 
-```bash
-git clone https://github.com/Nada-Khd/PayLink.git
-cd PayLink
-```
+The integrated backend was validated using automated unit tests, SQL Server integration tests and mock biller services.
 
-The repository is private, so GitHub access is required.
+Verified local CI results:
 
-### 2. Create a virtual environment
+- 676 passing pytest cases.
+- 76.84% combined application coverage.
+- Passing catalog, wallet, payment, notification repository and reconciliation repository integration suites.
+- Automated evidence covering the eight required hard cases.
+- Successful local deployment and simulated-failure rollback.
 
-```bash
-python -m venv .venv
-```
+The CI coverage gate requires at least 70.01% combined application coverage.
 
-### 3. Activate the virtual environment
+The 100-payments-per-second performance target was tested but was not achieved in the local development environment.
 
-On Windows CMD:
+Combined application coverage is not presented as a separately measured domain-only coverage result.
 
-```cmd
-.venv\Scripts\activate
-```
+## CI/CD
 
-### 4. Install dependencies
+The GitHub Actions workflow performs:
 
-```bash
-python -m pip install -r requirements.txt
-```
+1. Dependency installation.
+2. Linting and Python compilation checks.
+3. Docker configuration validation.
+4. Image building and test infrastructure startup.
+5. Database initialization and API health checks.
+6. Automated tests and coverage enforcement.
+7. Test artifact collection and environment cleanup.
 
-### 5. Run the application
+The deployment job is conditional on a successful push to `main` and the repository variable `PAYLINK_CD_ENABLED` being set to `true`.
 
-```bash
-python -m uvicorn app.main:app --reload
-```
+It requires a configured self-hosted Windows runner and deployment secrets.
 
-Open the application at:
+Local deployment and application-image rollback were tested successfully. GitHub-triggered deployment has not yet been independently verified end to end.
 
-http://127.0.0.1:8000
+## Security and Financial Consistency
 
-Interactive API documentation is available at:
+- JWT-based authentication and role checks.
+- Password hashing.
+- Authenticated biller callbacks.
+- Decimal-based financial calculations.
+- Database constraints and transactional locking.
+- Idempotent payment requests.
+- Ledger records and financial audit logging.
+- Unknown payment outcomes retain reserved funds until a definitive result is available.
 
-http://127.0.0.1:8000/docs
+Mock billers and notification providers are intended for development and demonstration, not production use.
 
-## Available API Endpoints
+Never commit `.env`, deployment credentials or private secrets.
 
-| Method | Endpoint | Description |
-|---|---|---|
-| GET | `/` | Returns a welcome message |
-| GET | `/health` | Returns the application's health status |
+## Project Documentation
 
-### Example Health Response
+The repository includes the Phase 1 requirements and Mermaid design diagrams.
 
-```json
-{
-  "status": "healthy"
-}
-```
+The Phase 2 documentation records the implemented architecture, design patterns, architecture decisions, testing evidence, deployment results and known limitations.
 
-## Automated Testing
+## Known Limitations
 
-The project uses Pytest for automated testing.
-
-Run the tests with:
-
-```bash
-python -m pytest
-```
-
-The existing test verifies that the `/health` endpoint returns HTTP status code `200` and the expected JSON response.
-
-## Upcoming Development
-
-- Docker containerization
-- Docker Compose configuration
-- Relational database integration
-- GitHub Actions continuous integration
-- Implementation of PayLink's payment and wallet functionality
-
-## Collaboration
-
-Development takes place in feature branches. Changes are submitted through GitHub Pull Requests before being merged into `main`.
-
-
-## Running PayLink with Docker
-
-### Prerequisites
-
-- Docker Desktop with Docker Compose
-- Git
-
-### Setup
-
-1. Clone the PayLink repository and open its folder.
-2. Create a local environment file from the example:
-
-   ```powershell
-   Copy-Item .env.example .env
-   ```
-
-3. Open `.env` and replace `replace_with_your_local_password` with a local development password.
-4. Build and start the services:
-
-   ```powershell
-   docker compose up -d --build
-   ```
-
-5. Check the containers:
-
-   ```powershell
-   docker compose ps
-   ```
-
-### Verify
-
-- Home: http://localhost:8000/
-- API health: http://localhost:8000/health
-- Database connection: http://localhost:8000/db-health
-
-The database service should report healthy.
-
-### View logs
-
-```powershell
-docker compose logs -f
-```
-
-### Stop the application
-
-```powershell
-docker compose down
-```
-
-This preserves the PostgreSQL named volume. Avoid `docker compose down -v` unless you intentionally want to delete the local database data.
-
-### Notes
-
-- The `.env` file contains local credentials and must not be committed to Git.
-- The `.env.example` file is a template and can be committed.
-- Docker Compose builds the FastAPI image and starts PostgreSQL automatically.
-- The `/db-health` endpoint is intended for local development testing.
+- The required performance target was not achieved.
+- The deployment uses a single host and shared SQL Server database.
+- Local rollback restores application images, not database migrations.
+- Automatic deployment through GitHub Actions requires further end-to-end verification.
+- External billers and notification providers are simulated for this academic project.

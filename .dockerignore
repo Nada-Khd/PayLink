@@ -1,12 +1,53 @@
-
+# Python virtual environments
 .venv/
+venv/
+
+# Git
 .git/
+.gitignore
+
+# Python generated files
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+
+# Testing and linting caches
 .pytest_cache/
 .ruff_cache/
-__pycache__/
-*.pyc
+.coverage
+.coverage.*
+htmlcov/
+
+# Environment variables and secrets
 .env
 .env.*
 !.env.example
+
+# IDE configuration
 .vscode/
 .idea/
+
+# Logs and temporary integration files
+*.log
+*_results.txt
+*_source.txt
+*_sources.txt
+smoke_*.py
+smoke_*.p
+update_durable_payment_flow.py
+update_query_scheduling.py
+
+# Temporary Docker backup
+compose.original.yaml
+
+# Settlement data
+settlements/
+settlement-test-backup/
+settlements-final-test/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+settlements-ci-local/
+
+settlements-deployment/
