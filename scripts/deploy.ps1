@@ -8,12 +8,17 @@ param(
 
 $ErrorActionPreference = "Stop"
 
+Write-Host "Deployment script started."
+Write-Host "Requested release: $Version"
+
 $Project = "paylink-deployment"
 $Root = Split-Path $PSScriptRoot -Parent
 
-Set-Location $Root
+Write-Host "Setting deployment working directory..."
+Set-Location -LiteralPath $Root
 
 $env:PAYLINK_API_PORT = "8006"
+
 if (-not $env:PAYLINK_SETTLEMENT_HOST_DIRECTORY) {
     $env:PAYLINK_SETTLEMENT_HOST_DIRECTORY = "./settlements-deployment"
 }
@@ -42,16 +47,22 @@ $ComposeArgs = @(
 function Invoke-Docker {
     param([string[]]$Arguments)
 
+    Write-Host "Running Docker command: docker $($Arguments -join ' ')"
+
     & docker @Arguments
 
     if ($LASTEXITCODE -ne 0) {
         throw "Docker command failed: $($Arguments -join ' ')"
     }
+
+    Write-Host "Docker command completed."
 }
 
 function Test-DeploymentHealth {
 
     for ($attempt = 1; $attempt -le 30; $attempt++) {
+
+        Write-Host "Health check attempt $attempt of 30"
 
         try {
             $health = Invoke-RestMethod `
@@ -85,6 +96,8 @@ function Test-ReleaseServices {
     foreach ($service in $Services) {
 
         $container = "$Project-$service-1"
+
+        Write-Host "Verifying service: $service"
 
         $running = & docker inspect `
             --format '{{.State.Running}}' `
@@ -124,17 +137,23 @@ function Start-Release {
     )
 }
 
+Write-Host "Preparing settlement directory..."
+
 New-Item -ItemType Directory `
     -Path $env:PAYLINK_SETTLEMENT_HOST_DIRECTORY `
     -Force | Out-Null
 
 $env:PAYLINK_IMAGE_TAG = $Version
 
+Write-Host "Validating Docker Compose configuration..."
+
 Invoke-Docker -Arguments ($ComposeArgs + @("config", "--quiet"))
 
 # Detect the previous release safely.
 
 $previousVersion = $null
+
+Write-Host "Checking existing deployment containers..."
 
 $existingContainer = & docker ps -a `
     --filter "name=^/${Project}-api-1$" `
@@ -145,6 +164,8 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 if ($existingContainer -eq "$Project-api-1") {
+
+    Write-Host "Inspecting previous release image..."
 
     $previousImage = & docker inspect `
         --format '{{.Config.Image}}' `
@@ -178,7 +199,14 @@ Invoke-Docker -Arguments @(
 
 Write-Host "Building current biller simulators..."
 
-Invoke-Docker -Arguments ($ComposeArgs + @("build", "electroco", "aquaco", "topupnet"))
+Invoke-Docker -Arguments (
+    $ComposeArgs + @(
+        "build",
+        "electroco",
+        "aquaco",
+        "topupnet"
+    )
+)
 
 Write-Host "Starting infrastructure..."
 
@@ -194,6 +222,8 @@ Invoke-Docker -Arguments (
 # Verify infrastructure health explicitly.
 
 foreach ($service in $Infrastructure) {
+
+    Write-Host "Checking infrastructure health: $service"
 
     $healthStatus = & docker inspect `
         --format '{{.State.Health.Status}}' `
